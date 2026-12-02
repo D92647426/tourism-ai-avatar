@@ -88,6 +88,25 @@ test('backgrounding and simulation exit discard the previous movement', async ()
     assert.equal(p.chats().length, 0);
 });
 
+test('an opt-out wins over a movement preset awaiting cancellation', async () => {
+    const p = page();
+    await flush();
+    p.click('companionToggle');
+    p.send('图书馆在哪');
+    await flush();
+    await start(p, 'demoGateApproach');
+    const cancellation = p.requests.find(request => request.url === '/api/campus/cancel');
+    assert.ok(cancellation);
+    p.click('companionToggle');
+    cancellation.resolve(response({conversationId:'conversation-1',contextRevision:1,campusId:null,placeId:null}));
+    await flush();
+    p.tick(1000);
+
+    assert.equal(p.nodes.get('companionToggle').getAttribute('aria-pressed'), 'false');
+    assert.match(p.nodes.get('environmentStatus').textContent, /真实时间/);
+    assert.equal(p.nodes.get('proactiveOffer').hidden, true);
+});
+
 test('movement triggers require a fresh lunchtime event for the current simulated campus', () => {
     const now = Date.parse('2026-12-02T04:00:30Z');
     const movement = {kind:'near-gate',campusId:'pingleyuan',timestamp:now};

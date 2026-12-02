@@ -258,7 +258,11 @@
         byId('dismissOffer').addEventListener('click', function () { companion.dismiss(); clearOffer(); });
         byId('companionToggle').addEventListener('click', function () {
             enabled = !enabled; companion.setEnabled(enabled);
-            if (!enabled) { generation++; stopWatch(); clearTimeout(demoTimer); demoTimer = null; demoMovement = null; clearOffer(); }
+            if (!enabled) {
+                actionGeneration++; generation++;
+                stopWatch(); clearTimeout(demoTimer); demoTimer = null;
+                demoMovement = null; clearOffer();
+            }
             update(); if (enabled && !simulated) locate();
         });
         byId('locatePosition').addEventListener('click', locate);

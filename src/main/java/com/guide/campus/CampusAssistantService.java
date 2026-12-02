@@ -101,11 +101,17 @@ public class CampusAssistantService {
             validation.mergeContext(input, context);
             turn = local.answer(input, context);
             JsonNode localAction = turn.path("sceneAction").deepCopy();
-            turn = model.answer(turn, context, history, input.path("message").asText(), () -> {
-                synchronized (session) {
-                    return session.getAttribute(ATTRIBUTE) == state && state.active == attempt && !attempt.canceled;
-                }
-            });
+            // REQ-057: accepted classroom dining offers use the sourced dining scene on every run.
+            boolean simulatedDiningOffer = input.path("context").path("simulated").asBoolean()
+                    && "proactive_accept".equals(input.path("origin").asText())
+                    && "SHOW_DINING".equals(localAction.path("type").asText());
+            if (!simulatedDiningOffer) {
+                turn = model.answer(turn, context, history, input.path("message").asText(), () -> {
+                    synchronized (session) {
+                        return session.getAttribute(ATTRIBUTE) == state && state.active == attempt && !attempt.canceled;
+                    }
+                });
+            }
             local.reconcile(turn, context, localAction);
         } catch (RuntimeException failure) {
             synchronized (session) {
