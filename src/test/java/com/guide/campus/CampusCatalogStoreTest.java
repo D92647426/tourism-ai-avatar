@@ -89,7 +89,7 @@ class CampusCatalogStoreTest {
         ArrayNode places = edited.withArray("places");
         ObjectNode extra = ((ObjectNode) places.get(0)).deepCopy();
         extra.put("id", "test-retired-lab").put("name", "临时验收楼").put("category", "teaching");
-        extra.putArray("aliases").add("临时验收楼");
+        extra.putArray("aliases");
         extra.putArray("assetIds");
         places.add(extra);
         store.replace(store.current().revision(), edited);
@@ -110,5 +110,30 @@ class CampusCatalogStoreTest {
         ObjectNode stale = current.deepCopy().put("catalogRevision", request.path("catalogRevision").asText())
                 .put("requestId", "after-retirement").put("message", "带我过去");
         assertEquals("CATALOG_CHANGED", assertThrows(ResponseStatusException.class, () -> service.chat(session, stale)).getReason());
+    }
+
+    @Test void unsupportedAudienceMalformedMapAndMissingMediaDoNotReplaceThePublishedFile() throws Exception {
+        Path file = directory.resolve("campus.json");
+        CampusCatalogStore store = new CampusCatalogStore(file, directory.resolve("scenic.json"));
+        ObjectNode original = store.current().snapshot();
+        String revision = store.current().revision();
+        store.replace(revision, original);
+        byte[] published = Files.readAllBytes(file);
+
+        ObjectNode invalidAudience = original.deepCopy();
+        ((ObjectNode) invalidAudience.path("tasks").get(0).path("variants").get(0)).putArray("audiences").add("学生");
+        ObjectNode invalidBounds = original.deepCopy();
+        ((ObjectNode) invalidBounds.path("campuses").get(0).path("mapPreview")).putArray("bbox").add(116);
+        ObjectNode invalidPoint = original.deepCopy();
+        ((ObjectNode) invalidPoint.path("places").get(0)).put("coordinateStatus", "verified").putObject("coordinates");
+        ObjectNode missingAsset = original.deepCopy();
+        ((ObjectNode) missingAsset.path("assets").get(0)).put("path", "/media/campus/missing-test-asset.jpg");
+        ObjectNode invalidKind = original.deepCopy();
+        ((ObjectNode) invalidKind.path("assets").get(0)).put("kind", "other-kind");
+        for (ObjectNode invalid : java.util.Arrays.asList(invalidAudience, invalidBounds, invalidPoint, missingAsset, invalidKind)) {
+            assertThrows(IllegalArgumentException.class, () -> store.replace(revision, invalid));
+            assertEquals(revision, store.current().revision());
+            assertArrayEquals(published, Files.readAllBytes(file));
+        }
     }
 }

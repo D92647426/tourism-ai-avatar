@@ -142,12 +142,12 @@
 
 | 类、函数或资源 | 职责与修改入口 | 跳转 |
 |---|---|---|
-| CampusCatalog.snapshot/place/campus/task/searchPlaces | 不可变目录快照、校区别名和编号查询 | [snapshot](../src/main/java/com/guide/campus/CampusCatalog.java#L73)、[searchPlaces](../src/main/java/com/guide/campus/CampusCatalog.java#L296) |
+| CampusCatalog.snapshot/place/campus/task/searchPlaces | 不可变目录快照、校区别名和编号查询 | [snapshot](../src/main/java/com/guide/campus/CampusCatalog.java#L76)、[searchPlaces](../src/main/java/com/guide/campus/CampusCatalog.java#L347) |
 | CampusCatalogStore.replace / CampusCatalogAdminController | 发布文件优先、版本冲突检查、目录校验、原子落盘 | [目录发布](../src/main/java/com/guide/campus/CampusCatalogStore.java#L72)、[管理端点](../src/main/java/com/guide/campus/CampusCatalogAdminController.java#L25) |
 | PageEntryController / campus-admin.js | 校园首页、历史景区入口、后台编辑和发布 | [页面路由](../src/main/java/com/guide/controller/PageEntryController.java#L9)、[后台保存](../src/main/resources/static/js/campus-admin.js#L127) |
 | CampusAssistantController | 五个目录/上下文/聊天/新对话/取消端点及400/409适配 | [controller](../src/main/java/com/guide/campus/CampusAssistantController.java#L14) |
 | CampusAssistantService.current/start/cancel/chat | Cookie会话、revision、32请求幂等、锁外调用及原子提交 | [current](../src/main/java/com/guide/campus/CampusAssistantService.java#L37)、[start](../src/main/java/com/guide/campus/CampusAssistantService.java#L42)、[cancel](../src/main/java/com/guide/campus/CampusAssistantService.java#L51)、[chat](../src/main/java/com/guide/campus/CampusAssistantService.java#L74) |
-| CampusRequestValidation.chat/mergeContext | 类型与目录ID白名单，模拟退出、显式位置null和有限环境快照 | [chat](../src/main/java/com/guide/campus/CampusRequestValidation.java#L22)、[mergeContext](../src/main/java/com/guide/campus/CampusRequestValidation.java#L51) |
+| CampusRequestValidation.chat/mergeContext | 类型与目录ID白名单，模拟退出、显式位置null和有限环境快照 | [chat](../src/main/java/com/guide/campus/CampusRequestValidation.java#L30)、[mergeContext](../src/main/java/com/guide/campus/CampusRequestValidation.java#L94) |
 | CampusLocalAnswers.answer/confirmedArrival/confirmedDeparture | 本地事项消歧、用途、餐饮、路线，明确到馆和离馆物理证据 | [answer](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L17)、[confirmedArrival](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L266)、[confirmedDeparture](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L277) |
 | CampusModelOrchestrator.answer/finalTurn | 受控工具、总期限、动作与证据校验、模型失败回退 | [answer](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L40)、[finalTurn](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L121) |
 | CampusModelTools.execute | 六工具执行并绑定当前目录、环境和路线起点 | [工具](../src/main/java/com/guide/campus/CampusModelTools.java#L1) |
@@ -190,7 +190,7 @@ API、配置与使用步骤见 [校园API](api_reference.md#L252)、[运行手�
 
 详细交互和边界见[地图手册](campus_map_lab.md#L1)，数据参考图层与正式目录入口核验状态分别记录在各自文件。
 
-REQ-061的坐标起点由[hasRouteOrigin](../src/main/java/com/guide/campus/CampusRequestValidation.java#L134)统一判定，[本地回答](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L106)、[模型工具](../src/main/java/com/guide/campus/CampusModelTools.java#L57)及[模型动作关系校验](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L157)共用规则。目录地点身份优先，纯坐标只用于地址和方向参考。
+REQ-061的坐标起点由[hasRouteOrigin](../src/main/java/com/guide/campus/CampusRequestValidation.java#L177)统一判定，[本地回答](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L106)、[模型工具](../src/main/java/com/guide/campus/CampusModelTools.java#L57)及[模型动作关系校验](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L159)共用规则。目录地点身份优先，纯坐标只用于地址和方向参考。
 
 ## REQ-062 可动人物
 

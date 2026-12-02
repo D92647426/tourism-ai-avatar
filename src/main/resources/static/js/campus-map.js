@@ -109,7 +109,10 @@
         }
         function initialize(data) {
             if (destroyed) return;
-            points = data.points.filter(function (point) { return options.catalog.places.some(function (place) { return place.id === point.placeId && place.campusId === campus.id; }); });
+            points = data.points.map(function (point) {
+                var place = options.catalog.places.find(function (item) { return item.id === point.placeId && item.campusId === campus.id; });
+                return place ? Object.assign({},point,{name:place.name || point.name}) : null;
+            }).filter(Boolean);
             var reduce = root.matchMedia('(prefers-reduced-motion: reduce)').matches;
             map = L.map(surface,{zoomControl:false,minZoom:3,maxZoom:21,zoomSnap:.25,scrollWheelZoom:false,zoomAnimation:!reduce,fadeAnimation:!reduce,markerZoomAnimation:!reduce});
             center();

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /** REQ-054/055: deterministic catalog-backed answers, including offline campus disambiguation. */
@@ -17,8 +19,8 @@ final class CampusLocalAnswers {
     ObjectNode answer(ObjectNode request, ObjectNode context) {
         String message = request.path("message").asText();
         for (JsonNode campus : catalog.snapshot().path("campuses")) {
-            for (JsonNode alias : campus.path("aliases")) {
-                if (message.contains(alias.asText())) {
+            for (String name : searchTerms(campus)) {
+                if (message.contains(name)) {
                     if (!campus.path("id").equals(context.path("campusId"))) context.putNull("placeId");
                     context.put("campusId", campus.path("id").asText());
                 }
@@ -265,8 +267,8 @@ final class CampusLocalAnswers {
     /** REQ-057: explicit current-place statements establish physical evidence without inventing coordinates. */
     private boolean confirmedArrival(String message, ObjectNode place) {
         if (place == null || hypothetical(message)) return false;
-        for (JsonNode alias : place.path("aliases")) {
-            String name = java.util.regex.Pattern.quote(alias.asText());
+        for (String term : searchTerms(place)) {
+            String name = java.util.regex.Pattern.quote(term);
             if (message.matches(CURRENT_DECLARATION + "(?:已经|现在)?(?:在|到了|到达|进入|进了)\\s*" + name
                     + "(?!" + OUTSIDE_PLACE + ").*")) return true;
         }
@@ -277,8 +279,8 @@ final class CampusLocalAnswers {
     private boolean confirmedDeparture(String message, ObjectNode place, ObjectNode context) {
         if (hypothetical(message)) return false;
         if (place != null) {
-            for (JsonNode alias : place.path("aliases")) {
-                String name = java.util.regex.Pattern.quote(alias.asText());
+            for (String term : searchTerms(place)) {
+                String name = java.util.regex.Pattern.quote(term);
                 if (message.matches(CURRENT_DECLARATION + "(?:已经|现在)?(?:在|到了|到达)\\s*" + name + OUTSIDE_PLACE + ".*")
                         || message.matches(CURRENT_DECLARATION + "(?:已经|现在)?(?:离开|走出|出了|不在)\\s*" + name + ".*")
                         || message.matches(CURRENT_DECLARATION + "(?:已经|现在)?从\\s*" + name + "(?:里|内)?(?:出来|离开).*")) return true;
@@ -299,10 +301,10 @@ final class CampusLocalAnswers {
         String best = "";
         int length = 0;
         for (JsonNode task : catalog.snapshot().path("tasks")) {
-            for (JsonNode alias : task.path("aliases")) {
-                if (alias.asText().length() > length && message.contains(alias.asText())) {
+            for (String term : searchTerms(task)) {
+                if (term.length() > length && message.contains(term)) {
                     best = task.path("id").asText();
-                    length = alias.asText().length();
+                    length = term.length();
                 }
             }
         }
@@ -330,14 +332,22 @@ final class CampusLocalAnswers {
         ObjectNode best = null;
         int length = 0;
         for (ObjectNode place : catalog.searchPlaces("", campusId)) {
-            for (JsonNode alias : place.path("aliases")) {
-                if (alias.asText().length() > length && message.contains(alias.asText())) {
+            for (String term : searchTerms(place)) {
+                if (term.length() > length && message.contains(term)) {
                     best = place;
-                    length = alias.asText().length();
+                    length = term.length();
                 }
             }
         }
         return best;
+    }
+
+    /** REQ-067. Published primary names and aliases both identify a catalog record. */
+    private List<String> searchTerms(JsonNode record) {
+        List<String> terms = new ArrayList<>();
+        terms.add(record.path("name").asText());
+        record.path("aliases").forEach(alias -> terms.add(alias.asText()));
+        return terms;
     }
 
     private ObjectNode base() {

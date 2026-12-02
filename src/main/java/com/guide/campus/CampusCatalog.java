@@ -12,6 +12,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -26,6 +27,8 @@ import java.util.Set;
  * Query results are detached copies, so callers cannot change shared catalog data.
  */
 public final class CampusCatalog {
+    private static final Set<String> AUDIENCES = new HashSet<>(Arrays.asList("student", "staff", "visitor", "alumni"));
+    private static final Set<String> ASSET_KINDS = new HashSet<>(Arrays.asList("photo", "floorplan", "character"));
     private final ObjectNode catalog;
     private final String revision;
     private final Map<String, ObjectNode> campuses = new LinkedHashMap<>();
@@ -77,6 +80,8 @@ public final class CampusCatalog {
     /** Stable across restarts, and independent of formatting in the input file. */
     String revision() { return revision; }
 
+    static boolean supportsAudience(String audience) { return AUDIENCES.contains(audience); }
+
     /** Returns a detached campus record, or null for an unknown ID. */
     public ObjectNode campus(String id) {
         ObjectNode campus = campuses.get(id);
@@ -110,6 +115,7 @@ public final class CampusCatalog {
             requireTexts(campus, "name", "address", "verifiedAt");
             requireTextArray(campus, "aliases");
             validateSourceUrl(campus);
+            validateMapPreview(campus);
         }
         for (ObjectNode place : places.values()) {
             requireTexts(place, "name", "category", "summary", "address", "verifiedAt", "coordinateStatus");
@@ -120,7 +126,7 @@ public final class CampusCatalog {
             JsonNode coordinates = place.get("coordinates");
             String status = place.path("coordinateStatus").asText();
             if (coordinates == null || ("unverified".equals(status) && !coordinates.isNull())
-                    || ("verified".equals(status) && !coordinates.isObject())
+                    || ("verified".equals(status) && !validPoint(coordinates))
                     || !("unverified".equals(status) || "verified".equals(status))) {
                 throw new IllegalArgumentException("Invalid coordinates or coordinateStatus for " + place.path("id").asText());
             }
@@ -137,9 +143,15 @@ public final class CampusCatalog {
                 registerId(variant, ids);
                 requireReference(variant, "campusId", campuses, "campus");
                 requireTextArray(variant, "unknownFields");
-                if (requireTextArray(variant, "audiences").isEmpty()
+                ArrayNode audiences = requireTextArray(variant, "audiences");
+                if (audiences.isEmpty()
                         || requireTextArray(variant, "steps").isEmpty()) {
                     throw new IllegalArgumentException("Variant audiences and steps must not be empty");
+                }
+                for (JsonNode audience : audiences) {
+                    if (!supportsAudience(audience.asText())) {
+                        throw new IllegalArgumentException("audiences 仅支持 student、staff、visitor、alumni");
+                    }
                 }
                 validateSourceUrl(variant);
                 JsonNode placeId = variant.get("placeId");
@@ -157,13 +169,52 @@ public final class CampusCatalog {
         validateAssets(assets);
     }
 
+    /** REQ-067. Known WGS84 fields used by the map must remain valid after editor publication. */
+    private void validateMapPreview(ObjectNode campus) {
+        if (!campus.hasNonNull("mapPreview")) return;
+        JsonNode preview = campus.path("mapPreview");
+        JsonNode box = preview.path("bbox");
+        if (!preview.isObject() || !box.isArray() || box.size() != 4
+                || !axis(box.path(0), 180) || !axis(box.path(1), 90)
+                || !axis(box.path(2), 180) || !axis(box.path(3), 90)
+                || box.path(0).asDouble() >= box.path(2).asDouble()
+                || box.path(1).asDouble() >= box.path(3).asDouble()
+                || !"WGS84".equals(preview.path("coordinateSystem").asText("WGS84"))) {
+            throw new IllegalArgumentException("mapPreview.bbox 需要有效的 WGS84 西、南、东、北边界");
+        }
+        if (preview.hasNonNull("boundary")) {
+            JsonNode boundary = preview.path("boundary");
+            if (!boundary.isArray() || boundary.size() < 3) {
+                throw new IllegalArgumentException("mapPreview.boundary 至少需要三个经纬度点");
+            }
+            for (JsonNode point : boundary) {
+                if (!point.isArray() || point.size() != 2 || !axis(point.path(0), 180) || !axis(point.path(1), 90)) {
+                    throw new IllegalArgumentException("mapPreview.boundary 的点须为有效的经度、纬度数对");
+                }
+            }
+        }
+    }
+
+    private boolean validPoint(JsonNode point) {
+        return point.isObject() && axis(point.path("longitude"), 180) && axis(point.path("latitude"), 90)
+                && "WGS84".equals(point.path("coordinateSystem").asText("WGS84"));
+    }
+
+    private boolean axis(JsonNode value, int limit) {
+        return value.isNumber() && Math.abs(value.asDouble()) <= limit;
+    }
+
     private void validateAssets(Map<String, ObjectNode> assets) {
         for (ObjectNode asset : assets.values()) {
             requireTexts(asset, "alt", "license");
+            if (!ASSET_KINDS.contains(requireText(asset, "kind"))) {
+                throw new IllegalArgumentException("素材类型须为 photo、floorplan 或 character");
+            }
             validateSourceUrl(asset);
             String path = requireText(asset, "path");
             if (!path.startsWith("/media/campus/") || path.contains("..") || path.contains("\\")
-                    || path.contains("?") || path.contains("#")) {
+                    || path.contains("?") || path.contains("#") || path.endsWith("/")
+                    || CampusCatalog.class.getResource("/static" + path) == null) {
                 throw new IllegalArgumentException("Invalid local asset path for " + asset.path("id").asText());
             }
             JsonNode placeId = asset.get("placeId");

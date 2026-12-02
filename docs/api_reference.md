@@ -253,7 +253,7 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 `GET /api/campus/catalog`，公开读取，服务函数 `CampusAssistantController.catalog → CampusCatalogStore.current`，无请求参数。响应为 `version/campuses/places/tasks/assets` 对象，默认打包目录含5校区、26地点、7事项19变体、8素材。响应头 `X-Campus-Catalog-Revision` 标识有效目录。地点含 `coordinateStatus/coordinates/assetIds/sourceUrl/verifiedAt`，事项变体补充来源为可选 `sourceRefs=[{title,url}]`。
 
-本部 `campuses[].mapPreview` 含 `campusId/provider/coordinateSystem/bbox/boundary/sourceUrl/dataTime/verifiedAt/license/attribution/purpose`，WGS84校区范围用于预览，地点入口保持 `coordinates:null`。无效发布文件会回退到已打包的目录。[控制器](../src/main/java/com/guide/campus/CampusAssistantController.java#L34)、[目录校验](../src/main/java/com/guide/campus/CampusCatalog.java#L99)
+本部 `campuses[].mapPreview` 含 `campusId/provider/coordinateSystem/bbox/boundary/sourceUrl/dataTime/verifiedAt/license/attribution/purpose`，WGS84校区范围用于预览，地点入口保持 `coordinates:null`。无效发布文件会回退到已打包的目录。[控制器](../src/main/java/com/guide/campus/CampusAssistantController.java#L34)、[目录校验](../src/main/java/com/guide/campus/CampusCatalog.java#L104)
 
 ### API-067 校园资料管理
 
@@ -261,11 +261,11 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 `PUT /api/admin/campus/catalog` 需要 ADMIN 会话、CSRF 头及 `application/json`。发送 `{"revision":"GET 返回的令牌","catalog":{"version":"2026-11-09","campuses":[…],"places":[…],"tasks":[…],"assets":[…]}}`。成功返回新 `revision`、`source=saved` 和完整目录。目录校验失败返回400与 `INVALID_CAMPUS_CATALOG`，旧景区数组返回400与 `LEGACY_SCENIC_CATALOG`。过期编辑返回409与 `CAMPUS_CATALOG_CONFLICT`，写盘失败返回500与 `CAMPUS_CATALOG_SAVE_FAILED`。先写盘再发布，后续读取使用同一目录。未登录或权限不足分别返回401和403。[管理端点](../src/main/java/com/guide/campus/CampusCatalogAdminController.java#L25)、[发布操作](../src/main/java/com/guide/campus/CampusCatalogStore.java#L72)
 
-执行 `mvn -Dtest=SecurityIntegrationTest,CampusCatalogStoreTest test` 复验管理员、CSRF、失败回滚、查询和重启。[验收说明](test_reference.md#L359)
+执行 `mvn -Dtest=SecurityIntegrationTest,CampusCatalogStoreTest test` 复验管理员、CSRF、失败回滚、查询和重启。
 
 ## API-054b 校园上下文
 
-`GET /api/campus/context`，服务函数 `CampusAssistantService.current`，Cookie拥有独立校园会话。无请求参数，首次访问建立会话。响应示例省略目录令牌 `{"conversationId":"session-uuid","contextRevision":0,"campusId":null,"placeId":null,"serverTime":"2026-11-09T11:00:00Z","timezone":"Asia/Shanghai"}`。响应带 `catalogRevision`，后续可带 `taskId/audience/position/simulated/hour/time/weather/routePending` 等本次条件。[快照读取](../src/main/java/com/guide/campus/CampusAssistantService.java#L168)
+`GET /api/campus/context`，服务函数 `CampusAssistantService.current`，Cookie拥有独立校园会话。无请求参数，首次访问建立会话。响应示例省略目录令牌 `{"conversationId":"session-uuid","contextRevision":0,"campusId":null,"placeId":null,"serverTime":"2026-11-09T11:00:00Z","timezone":"Asia/Shanghai"}`。响应带 `catalogRevision`，后续可带 `taskId/audience/position/simulated/hour/time/weather/routePending` 等本次条件。聊天可随请求附上 `catalogRevision`。旧目录发起新请求时返回409与 `CATALOG_CHANGED`，页面保留草稿并提供刷新入口。已提交的相同请求仍可重放。[快照读取](../src/main/java/com/guide/campus/CampusAssistantService.java#L168)、[目录版本校验](../src/main/java/com/guide/campus/CampusRequestValidation.java#L23)
 
 `context.placeId` 表示浏览主题或导航目的地。`context.position.placeId` 表示物理位置声明，位置携带 `source/timestamp`，可选WGS84 `latitude/longitude/accuracy`。用户说“我已经在图书馆内”时记录 `confirmed`、地点ID和确认时点。馆外、门口、附近或明确离馆清除旧物理证据为 `position:null`，保留主题和目的地。离线规则限定句首或标点子句起始的当前声明，馆外后缀支持可选“的”和空白。“等我进入图书馆再静音”等未来条件、假设与意向语句保持原物理证据时点。模型增强回答沿用同一应用位置边界。[位置语义](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L266)
 
@@ -274,8 +274,6 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 `POST /api/campus/chat`，服务函数 `CampusAssistantService.chat`，同源Cookie和CSRF必需。先GET `/api/auth/csrf`，沿返回 `headerName/token` 发送请求头。必填 `requestId/conversationId/contextRevision/message`。ID为1～100位字母数字下划线短横线，revision为非负整数，message为非空文本最多2000字符，完整请求最多16000字符。
 
 可选 `campusId/placeId/audience/origin/context`，校区与地点ID须在目录且相互一致，audience为student/staff/visitor/alumni，origin为user/choice/proactive_accept。正式建议点击发送返回的 `choices[].message` 并设置origin，选项版本守卫在客户端校验。
-
-浏览器可随请求附上 `catalogRevision`。旧目录发起新请求时返回409与 `CATALOG_CHANGED`，页面保存草稿并提供刷新入口。已提交的相同请求仍可重放。[目录版本校验](../src/main/java/com/guide/campus/CampusRequestValidation.java#L23)
 
 ```json
 {"requestId":"request-001","conversationId":"从context获取","contextRevision":0,"message":"平乐园补卡","origin":"user","context":{"simulated":false,"position":null}}
@@ -287,9 +285,9 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 示例省略其他建议与快照字段。当前建议面板共4～6项，校区选择含自定义。mode为local/deepseek/local-fallback。场景允许SHOW_PLACE、SHOW_MAP、SHOW_ROUTE、SHOW_SERVICE_TASK、SHOW_DINING、SHOW_WEATHER、KEEP_SCENE、RETURN_STAGE。RETURN_STAGE清场景并保留对话，SHOW_MAP可在placeIds为空时按context.campusId显示校区范围，SHOW_WEATHER显示本轮reply并链接已有天气资料区。未知模型动作保留文字并返回KEEP_SCENE及sceneNotice。references来自当前目录的主来源与sourceRefs，场景和文字受同一轮次提交保护。[聊天入口](../src/main/java/com/guide/campus/CampusAssistantService.java#L74)、[模型校验](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L121)
 
-有界context只消费position/simulated/hour/time/weather。position允许显式null，或含来源和毫秒timestamp的对象，来源白名单gps/geolocation/confirmed/simulated/demo。模拟来源需同时 `simulated:true`。坐标须成对且有效，有坐标需非负accuracy，缺坐标时须有有效placeId。hour为0～23整数，time为最长40字符文本，模拟weather仅保留有限温度与天气码。客户端声明经校验后仍保留其来源。[输入验证](../src/main/java/com/guide/campus/CampusRequestValidation.java#L22)
+有界context只消费position/simulated/hour/time/weather。position允许显式null，或含来源和毫秒timestamp的对象，来源白名单gps/geolocation/confirmed/simulated/demo。模拟来源需同时 `simulated:true`。坐标须成对且有效，有坐标需非负accuracy，缺坐标时须有有效placeId。hour为0～23整数，time为最长40字符文本，模拟weather仅保留有限温度与天气码。客户端声明经校验后仍保留其来源。[输入验证](../src/main/java/com/guide/campus/CampusRequestValidation.java#L30)
 
-省略context字段沿用已有状态。显式 `{"simulated":false,"position":null}` 退出模拟并清空位置，原模拟hour/time/weather删除，当前轮提供的新真实字段再合入。`position:null` 同样可单独清除确认地点。服务端 `serverTime` 为UTC时刻，timezone固定Asia/Shanghai，页面据此校时；传入time保留声明来源语境。[环境合并](../src/main/java/com/guide/campus/CampusRequestValidation.java#L51)
+省略context字段沿用已有状态。显式 `{"simulated":false,"position":null}` 退出模拟并清空位置，原模拟hour/time/weather删除，当前轮提供的新真实字段再合入。`position:null` 同样可单独清除确认地点。服务端 `serverTime` 为UTC时刻，timezone固定Asia/Shanghai，页面据此校时；传入time保留声明来源语境。[环境合并](../src/main/java/com/guide/campus/CampusRequestValidation.java#L94)
 
 同一会话最近32个requestId保留结果或取消标记。相同requestId与规范化payload重放返回同一turnId及结果，无额外提交。更换payload、正在处理、旧revision、会话变化或已取消请求返回409。模型在会话锁外运行，提交前复核归属、revision和取消状态。三轮六工具与20秒总期限后本地回退。[幂等与提交](../src/main/java/com/guide/campus/CampusAssistantService.java#L74)
 
@@ -346,4 +344,4 @@ KEEP_SCENE直接更新对话并保留当前内容及滚动。RETURN_STAGE调用c
 
 [地图接口](../src/main/resources/static/js/campus-map.js#L34)、[地图回归](../tests/frontend/campus-map.test.js#L19)、[正常面板入口](../tests/frontend/campus-location-lab.test.js#L17)。
 
-API-061坐标起点沿用POST /api/campus/chat。有效position含placeId或有限范围合法latitude/longitude时，可返回SHOW_ROUTE。纯坐标起点保留source/timestamp/accuracy，六位WGS84展示来源，模拟上下文显示虚拟位置。preview_route工具继续使用origin字段，目录起点返回原地点对象，坐标起点返回位置副本并给出status=address-preview。未知起点仍origin-required，非法坐标仍400。实例HTTP验证已加入[校园冒烟](../scripts/smoke_teacher_project.py#L76)。[统一起点判定](../src/main/java/com/guide/campus/CampusRequestValidation.java#L134)、[本地路线](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L106)、[模型工具](../src/main/java/com/guide/campus/CampusModelTools.java#L57)。
+API-061坐标起点沿用POST /api/campus/chat。有效position含placeId或有限范围合法latitude/longitude时，可返回SHOW_ROUTE。纯坐标起点保留source/timestamp/accuracy，六位WGS84展示来源，模拟上下文显示虚拟位置。preview_route工具继续使用origin字段，目录起点返回原地点对象，坐标起点返回位置副本并给出status=address-preview。未知起点仍origin-required，非法坐标仍400。实例HTTP验证已加入[校园冒烟](../scripts/smoke_teacher_project.py#L76)。[统一起点判定](../src/main/java/com/guide/campus/CampusRequestValidation.java#L177)、[本地路线](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L106)、[模型工具](../src/main/java/com/guide/campus/CampusModelTools.java#L57)。

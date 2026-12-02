@@ -44,7 +44,7 @@ final class CampusRequestValidation {
             if (!input.path(field).isTextual()) throw invalid(field);
             safe.set(field, input.path(field));
         }
-        if (safe.has("audience") && !Arrays.asList("student", "staff", "visitor", "alumni").contains(safe.path("audience").asText())) throw invalid("audience");
+        if (safe.has("audience") && !CampusCatalog.supportsAudience(safe.path("audience").asText())) throw invalid("audience");
         if (safe.has("origin") && !Arrays.asList("user", "choice", "proactive_accept").contains(safe.path("origin").asText())) throw invalid("origin");
         if (input.hasNonNull("context")) {
             if (!input.path("context").isObject() || input.path("context").toString().length() > 4000) throw invalid("context");

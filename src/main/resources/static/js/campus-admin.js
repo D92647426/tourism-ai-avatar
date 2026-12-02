@@ -7,20 +7,22 @@
         campuses:{label:'校区', fields:[
             ['id','编号'], ['name','名称'], ['address','地址'], ['verifiedAt','核验日期'],
             ['sourceUrl','学校来源链接'], ['aliases','别名，每行一个','lines'],
-            ['sourceRefs','补充来源（JSON）','json'], ['mapPreview','地图范围（JSON）','json']
+            ['sourceRefs','补充来源（JSON）','json'],
+            ['mapPreview','地图范围（JSON）','json','bbox 按西、南、东、北填写，边界点按经度、纬度排列。']
         ]},
         places:{label:'地点', fields:[
             ['id','编号'], ['name','名称'], ['campusId','所属校区','campus'],
             ['category','地点类别'], ['address','地址'], ['verifiedAt','核验日期'],
             ['sourceUrl','学校来源链接'], ['coordinateStatus','入口坐标状态',['unverified','verified']],
             ['summary','地点简介','memo'], ['aliases','别名，每行一个','lines'],
-            ['assetIds','素材编号，每行一个','lines'], ['coordinates','核验坐标（JSON）','json'],
+            ['assetIds','素材编号，每行一个','lines'],
+            ['coordinates','核验坐标（JSON）','json','核验后填写 WGS84 的 latitude 和 longitude。待核验时用 null。'],
             ['sourceRefs','补充来源（JSON）','json']
         ]},
         tasks:{label:'事项', fields:[
             ['id','编号'], ['name','名称'], ['aliases','问法，每行一个','lines'],
             ['variants','办理方式（JSON）','json',
-                '每项包括校区、人群、步骤、办理地点、来源和待核验字段。暂无办理地点可用 null。']
+                'audiences 从 student（学生）、staff（教职工）、visitor（访客）、alumni（校友）中选。暂无办理地点用 null。']
         ]},
         assets:{label:'素材', fields:[
             ['id','编号'], ['kind','类型',['photo','floorplan','character']],

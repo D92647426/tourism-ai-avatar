@@ -9,7 +9,9 @@
 3. 点击“发布目录”。服务器校验整库及跨记录引用，通过后写入运行目录。访问者刷新即可使用新资料。已经打开的页面若发出了旧目录请求，会提示刷新并保留输入。
 4. 用“导出草稿”保存可继续编辑的 JSON。另一份草稿发布后，旧版本会提示冲突。导出自己的草稿，加载已发布的版本，再把需要的修改合并到当前草稿。
 
-[后台入口](../src/main/resources/static/admin.html#L13)、[发布实现](../src/main/resources/static/js/campus-admin.js#L127)
+事项人群支持 `student`、`staff`、`visitor` 和 `alumni`。地图范围使用 WGS84，填写 `bbox` 时按西、南、东、北顺序，边界点使用经纬度对。素材类型为 `photo`、`floorplan` 或 `character`，路径须对应项目内已有文件。[发布校验](../src/main/java/com/guide/campus/CampusCatalog.java#L104)
+
+[后台入口](../src/main/resources/static/admin.html#L13)、[发布实现](../src/main/resources/static/js/campus-admin.js#L129)
 
 ## 导入与历史景区
 
