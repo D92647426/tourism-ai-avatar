@@ -12,7 +12,7 @@
 
 初始基线（2026-10-19，老师原版）：没有独立的管理员账号、默认管理员密码或管理角色校验。管理页直接访问 `/admin.html`；普通游客注册登录由另一组接口处理，不是管理员认证。以下记录保留为历史基线，现状已由 REQ-030 修复。
 
-基线依据：[admin.html:L13](../src/main/resources/static/admin.html#L13)、[管理页请求 admin.js](../src/main/resources/static/js/admin.js)（初始基线的行号已随 REQ-030 改动失效，此处不写旧行号）、[管理接口 AdminController.java:L26](../src/main/java/com/guide/controller/AdminController.java#L26)、[普通登录 AuthController.java:L103](../src/main/java/com/guide/controller/AuthController.java#L103)。
+基线依据：[历史景区后台](../src/main/resources/static/scenic-admin.html#L13)、[管理页请求 admin.js](../src/main/resources/static/js/admin.js)（初始基线的行号已随 REQ-030 改动失效，此处不写旧行号）、[管理接口 AdminController.java:L26](../src/main/java/com/guide/controller/AdminController.java#L26)、[普通登录 AuthController.java:L103](../src/main/java/com/guide/controller/AuthController.java#L103)。
 
 基线验证（2026-10-19）：本地未携带 Cookie 或认证头，GET `/admin.html` 和 GET `/api/admin/dashboard` 均返回 HTTP 200。
 

@@ -33,7 +33,7 @@ mvn clean package
 java -jar target/ai-guide-1.0.0.jar
 ```
 
-游客页为 http://localhost:8080/，管理页为 http://localhost:8080/admin.html 。
+从 [校园首页](http://localhost:8080/) 体验，从 [校园资料后台](http://localhost:8080/admin.html) 维护内容。[维护与交接](campus_catalog_admin.md#L1)
 
 也可在 IDEA 运行 [GuideApplication.java:L1](../src/main/java/com/guide/GuideApplication.java#L1)。启动后 Ctrl+C 退出，不需要 PostgreSQL、Docker 或单独的 npm 服务。
 

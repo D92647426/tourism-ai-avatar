@@ -26,6 +26,7 @@ speech:
 
 # 数据文件存储路径（data.users-file 可用测试临时文件或本地私有路径覆盖）
 data:
+  campus-catalog-file: data/campus-catalog.json
   knowledge-file: data/knowledge.json
   interactions-file: data/interactions.json
   config-file: data/config.json

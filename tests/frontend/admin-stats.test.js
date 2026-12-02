@@ -22,7 +22,7 @@ function fixture({charts=true}={}) {
         get innerHTML(){return this.html||this.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
     }
     const nodes=new Map(), nav=[], calls=[], options=new Map();
-    for(const match of fs.readFileSync(path.join(root,'src/main/resources/static/admin.html'),'utf8').matchAll(/id="([^"]+)"/g))nodes.set(match[1],new Element());
+    for(const match of fs.readFileSync(path.join(root,'src/main/resources/static/scenic-admin.html'),'utf8').matchAll(/id="([^"]+)"/g))nodes.set(match[1],new Element());
     nodes.get('tab-dashboard').classList.add('active');
     for(const tab of ['dashboard','knowledge','digital-human','reports','users']){const node=new Element();node.dataset.tab=tab;nav.push(node);}
     const context={document:{getElementById:id=>nodes.get(id),createElement:()=>new Element(),querySelector:()=>new Element(),querySelectorAll:selector=>selector==='.nav-item'?nav:selector==='.tab-content'?[...nodes].filter(([id])=>id.startsWith('tab-')).map(([,n])=>n):[]},

@@ -74,7 +74,7 @@ function page(options = {}) {
     function fetch(url, opts = {}) {
         calls.push({url,options:opts});
         if (url === '/api/auth/csrf') return Promise.resolve(response({token:'csrf-test',headerName:'X-XSRF-TOKEN'}));
-        if (url === '/api/campus/catalog') return Promise.resolve(response(catalog));
+        if (url === '/api/campus/catalog') return options.catalogFetch ? options.catalogFetch() : Promise.resolve(response(catalog));
         if (url === '/api/campus/context') return options.contextFetch ? options.contextFetch(contextReads++) : Promise.resolve(response(options.context || {conversationId:'conversation-1',contextRevision:0,campusId:null,placeId:null}));
         if (url === '/api/digital-human-config') return Promise.resolve(response(options.config || {}));
         if (/^\/media\/campus\/yanxiaobei-(?:v8\/[a-z]+|actions\/[a-z]+\/[a-z]+)\/rig.json$/.test(url)) return options.avatarFetch ? options.avatarFetch(url)
@@ -93,7 +93,8 @@ function page(options = {}) {
             clearWatch:id => clearedWatches.push(id)}},
         innerHeight:1000,matchMedia:query => ({matches:query.includes('max-width') ? !!options.mobile : !!options.reducedMotion}), SpeechRecognition:Recognition,
         speechSynthesis:synthesis,SpeechSynthesisUtterance:function(text){this.text=text;},Audio:options.Audio || function(){},
-        addEventListener:windowEvents.addEventListener.bind(windowEvents),removeEventListener:windowEvents.removeEventListener.bind(windowEvents),localStorage:options.storage || {getItem:()=>null,setItem(){}},location:{},
+        addEventListener:windowEvents.addEventListener.bind(windowEvents),removeEventListener:windowEvents.removeEventListener.bind(windowEvents),localStorage:options.storage || {getItem:()=>null,setItem(){}},
+        sessionStorage:options.sessionStorage,location:options.location || {},
         open:()=>{},requestAnimationFrame:fn=>time.setTimeout(()=>fn(now),16),cancelAnimationFrame:time.clearTimeout});
     context.window = context;
     for (const [,src] of html.matchAll(/<script\b[^>]*src="(\/js\/[^\"]+)"[^>]*>/g)) {

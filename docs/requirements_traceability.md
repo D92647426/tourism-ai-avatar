@@ -49,7 +49,7 @@
 | 匿名/游客 JSON 401 与 403 | [RestAuthenticationEntryPoint.java:L23](../src/main/java/com/guide/security/RestAuthenticationEntryPoint.java#L23)、[RestAccessDeniedHandler.java:L26](../src/main/java/com/guide/security/RestAccessDeniedHandler.java#L26) |
 | 公开只读数字人配置 | [PublicConfigController.java:L21](../src/main/java/com/guide/controller/PublicConfigController.java#L21) |
 | 前端会话/CSRF 封装 | [security.js:L131](../src/main/resources/static/js/security.js#L131) |
-| 管理页身份校验与退出 | [admin.js:L150](../src/main/resources/static/js/admin.js#L150)、[admin.html:L13](../src/main/resources/static/admin.html#L13) |
+| 历史景区后台身份校验与退出 | [admin.js:L150](../src/main/resources/static/js/admin.js#L150)、[景区管理入口](../src/main/resources/static/scenic-admin.html#L13) |
 | 用户数据一致性回滚 | [UserServiceConsistencyTest.java:L38](../src/test/java/com/guide/service/UserServiceConsistencyTest.java#L38) |
 | 测试 | [SecurityIntegrationTest.java:L54](../src/test/java/com/guide/security/SecurityIntegrationTest.java#L54)、[UserServiceMigrationTest.java:L33](../src/test/java/com/guide/service/UserServiceMigrationTest.java#L33) |
 | 前端行为测试 | [security.test.js](../tests/frontend/security.test.js) 等 4 个文件 |
@@ -169,6 +169,10 @@ REQ-055最终复审补齐显式导航换目标和模型最终意图协调，餐�
 
 
 REQ-055限定复审补齐无关地点照片切换后的导航闭环。同业务地点及已知馆内分区的父馆照片按实际关联保留业务，显式无关照片建立新目标。[照片目标切换](../src/test/java/com/guide/campus/CampusAssistantTest.java#L176)、[模型增强与导航](../src/test/java/com/guide/campus/CampusModelHttpTest.java#L242)
+
+## REQ-067 校园默认入口与资料后台
+
+对应 [#62](https://github.com/D92647426/tourism-ai-avatar/issues/62)。根路径进入燕小北，后台支持校园目录编辑、导入导出、版本冲突和重启。旧景区从独立入口运行，校园版识别景区数据格式。公开目录、单轮检索与会话使用有效发布快照，旧页面遇到更新可带草稿刷新。[使用说明](campus_catalog_admin.md#L1)、[目录发布](../src/main/java/com/guide/campus/CampusCatalogStore.java#L72)、[管理链路回归](../src/test/java/com/guide/security/SecurityIntegrationTest.java#L135)
 
 ## REQ-060 校园场景自然转场
 

@@ -36,6 +36,7 @@
 | data.interactions-file | 路径，data/interactions.json | 本地问答记录，被 Git 忽略 |
 | data.config-file | 路径，data/config.json | 显示和语音设置 |
 | data.users-file | 路径，data/users.json | 用户记录（BCrypt 哈希）；默认文件被 Git 忽略；测试与迁移可用临时路径覆盖 |
+| data.campus-catalog-file | 路径，data/campus-catalog.json，可覆盖 | 校园目录发布文件，修改路径后重启。文件不存在时读打包目录，损坏时回退并保留原文件。与 data.knowledge-file 分别配置 |
 
 ## 管理员初始化环境变量
 
@@ -123,7 +124,7 @@ REQ-047内部调用参数：GuideChatRequest.create 的 requireCorrectionOn400�
 
 ## REQ-054～059 校园配置与固定边界
 
-校园独立加载 [campus/catalog.json](../src/main/resources/campus/catalog.json#L1)，版本默认2026-11-09，必需对象为campuses/places/tasks/assets。ID、别名、校区与人群、来源、资源路径、坐标核验状态在加载时校验，重复或无效关联拒绝启动。外部景区知识路径继续由data.knowledge-file维护，校园目录随JAR发布。[目录构造和校验](../src/main/java/com/guide/campus/CampusCatalog.java#L34)
+校园打包默认目录为 [campus/catalog.json](../src/main/resources/campus/catalog.json#L1)，版本默认2026-11-09。发布内容写到可选的 `data.campus-catalog-file`，缺失或无法装载时使用打包目录。保存前检查 ID、校区、来源、资源路径、坐标核验状态和关联。用 `CampusCatalogStoreTest` 验证目录切换、文件损坏和写入失败。旧景区的知识文件沿用 `data.knowledge-file`。[装载配置](../src/main/java/com/guide/campus/CampusCatalogStore.java#L39)、[落盘回归](../src/test/java/com/guide/campus/CampusCatalogStoreTest.java#L16)
 
 | 字段或代码参数 | 类型、默认、必填 | 业务用途及修改风险 | 使用位置和测试 |
 |---|---|---|---|

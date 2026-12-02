@@ -13,10 +13,18 @@ final class CampusRequestValidation {
     private final ObjectMapper mapper = new ObjectMapper();
     CampusRequestValidation(CampusCatalog catalog) { this.catalog = catalog; }
 
-    String identifier(ObjectNode input, String field) {
+    static String identifier(ObjectNode input, String field) {
         if (input == null || !input.path(field).isTextual()
                 || !input.path(field).asText().matches("[A-Za-z0-9_-]{1,100}")) throw invalid(field);
         return input.path(field).asText();
+    }
+
+    /** Reject requests made from an older published catalog before checking its place references. */
+    void requireCurrentCatalog(ObjectNode input) {
+        if (input == null || !input.has("catalogRevision")) return;
+        JsonNode revision = input.path("catalogRevision");
+        if (!revision.isTextual() || !revision.asText().matches("[A-Za-z0-9_-]{43}")) throw invalid("catalogRevision");
+        if (!catalog.revision().equals(revision.asText())) throw CampusAssistantService.conflict("CATALOG_CHANGED");
     }
 
     ObjectNode chat(ObjectNode input) {
@@ -24,6 +32,7 @@ final class CampusRequestValidation {
         ObjectNode safe = mapper.createObjectNode();
         safe.put("requestId", identifier(input, "requestId"));
         safe.put("conversationId", identifier(input, "conversationId"));
+        if (input.has("catalogRevision")) safe.set("catalogRevision", input.path("catalogRevision"));
         JsonNode revision = input.path("contextRevision");
         if (!revision.isIntegralNumber() || !revision.canConvertToLong() || revision.asLong() < 0) throw invalid("contextRevision");
         safe.set("contextRevision", revision);
@@ -35,17 +44,51 @@ final class CampusRequestValidation {
             if (!input.path(field).isTextual()) throw invalid(field);
             safe.set(field, input.path(field));
         }
-        if (safe.has("campusId") && catalog.campus(safe.path("campusId").asText()) == null) throw invalid("campusId");
-        if (safe.has("placeId") && catalog.place(safe.path("placeId").asText()) == null) throw invalid("placeId");
-        if (safe.has("placeId") && safe.has("campusId") && !catalog.place(safe.path("placeId").asText())
-                .path("campusId").equals(safe.path("campusId"))) throw invalid("placeId/campusId");
-        if (safe.has("audience") && !Arrays.asList("student", "staff", "visitor", "alumni").contains(safe.path("audience").asText())) throw invalid("audience");
+        if (safe.has("audience") && !CampusCatalog.supportsAudience(safe.path("audience").asText())) throw invalid("audience");
         if (safe.has("origin") && !Arrays.asList("user", "choice", "proactive_accept").contains(safe.path("origin").asText())) throw invalid("origin");
         if (input.hasNonNull("context")) {
             if (!input.path("context").isObject() || input.path("context").toString().length() > 4000) throw invalid("context");
             safe.set("context", boundedContext((ObjectNode) input.path("context")));
         }
         return safe;
+    }
+
+    /** Validate current IDs for new requests after the idempotent replay check. */
+    void requireKnownReferences(ObjectNode input) {
+        if (input.has("campusId") && catalog.campus(input.path("campusId").asText()) == null) throw invalid("campusId");
+        if (input.has("placeId")) {
+            ObjectNode place = catalog.place(input.path("placeId").asText());
+            if (place == null) throw invalid("placeId");
+            if (input.has("campusId") && !place.path("campusId").equals(input.path("campusId"))) throw invalid("placeId/campusId");
+        }
+        JsonNode positionPlace = input.path("context").path("position").path("placeId");
+        if (positionPlace.isTextual() && catalog.place(positionPlace.asText()) == null) throw invalid("position.placeId");
+    }
+
+    /** REQ-067. Drop retired IDs on copies of an existing session's context. */
+    void refreshReferences(ObjectNode context) {
+        JsonNode campusId = context.path("campusId");
+        if (context.hasNonNull("campusId") && catalog.campus(campusId.asText()) == null) {
+            context.putNull("campusId").putNull("placeId");
+            context.remove(Arrays.asList("taskId", "routePending", "intent"));
+        }
+        if (context.hasNonNull("placeId") && !belongsToCampus(context.path("placeId"), context.path("campusId"))) {
+            context.putNull("placeId");
+            context.remove("routePending");
+        }
+        if (context.hasNonNull("taskId") && catalog.task(context.path("taskId").asText()) == null) {
+            context.remove("taskId");
+        }
+        JsonNode position = context.path("position");
+        if (position.hasNonNull("placeId") && catalog.place(position.path("placeId").asText()) == null) {
+            ((ObjectNode) position).remove("placeId");
+            if (!hasRouteOrigin(position)) context.putNull("position");
+        }
+    }
+
+    private boolean belongsToCampus(JsonNode placeId, JsonNode campusId) {
+        ObjectNode place = catalog.place(placeId.asText());
+        return place != null && (!campusId.isTextual() || campusId.equals(place.path("campusId")));
     }
 
     void mergeContext(ObjectNode request, ObjectNode context) {
@@ -108,7 +151,7 @@ final class CampusRequestValidation {
         ObjectNode result = mapper.createObjectNode().put("source", source);
         result.set("timestamp", timestamp);
         if (value.hasNonNull("placeId")) {
-            if (catalog.place(value.path("placeId").asText()) == null) throw invalid("position.placeId");
+            if (!value.path("placeId").isTextual()) throw invalid("position.placeId");
             result.set("placeId", value.path("placeId"));
         }
         if (value.hasNonNull("latitude") || value.hasNonNull("longitude")) {

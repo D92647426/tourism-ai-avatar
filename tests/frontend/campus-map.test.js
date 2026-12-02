@@ -61,6 +61,22 @@ test('packaged building geometry and reference points load once across map insta
     view.destroy(); second.destroy();
 });
 
+test('a published name changes the marker label and question for the same reference point', async () => {
+    const f = leaflet();
+    const p = page({Leaflet:f.L}); await flush();
+    const catalog = structuredClone(p.catalog);
+    const place = catalog.places.find(item => item.id === 'pingleyuan-library');
+    place.name = '图书学习中心';
+    const questions = [];
+    const view = create(p,{catalog,onChoice:message => questions.push(message)});
+    await view.ready;
+    const popup = f.layers.find(layer => layer.popup && layer.popup.textContent.includes(place.name)).popup;
+    assert.match(popup.textContent,/图书学习中心/);
+    descendants(popup).find(node => node.tagName === 'BUTTON').fire('click');
+    assert.deepEqual(questions,['介绍图书学习中心']);
+    view.destroy();
+});
+
 test('map view is established before geometry is added and refresh/reset reuse the map', async () => {
     const {f, view} = await initialized();
     const map = f.maps[0];
@@ -226,16 +242,21 @@ test('preview coordinates are detached, validated and cleared without altering t
 });
 
 test('reference labels and popup contents stay text nodes and callbacks carry current explicit choices', async () => {
-    const unsafe = '<img src=x onerror=alert(1)>';
-    const changed = plain(references); changed.points[0].name = unsafe;
+    const markup = '<b>学校公告</b>';
+    const reference = references.points[0];
+    const f = leaflet({requireViewBeforeLayers:true});
+    const p = page({Leaflet:f.L}); await flush();
+    const catalog = structuredClone(p.catalog);
+    catalog.places.find(item => item.id === reference.placeId).name = markup;
     const selected = [];
-    const {f, view} = await initialized({page:{mapFetch:url => Promise.resolve(response(url.endsWith('.geojson') ? features : changed))}, view:{onSelect:value => selected.push(value)}});
+    const view = create(p,{catalog,onSelect:value => selected.push(value)});
+    await view.ready;
     const point = f.layers.find(layer => layer.type === 'circleMarker' && layer.popup);
-    assert.equal(point.tooltip.tagName, 'SPAN'); assert.equal(point.tooltip.textContent, unsafe);
-    assert.equal(point.popup.tagName, 'DIV'); assert.match(point.popup.textContent, /<img src=x/);
-    assert.equal(descendants(point.popup).some(node => node.tagName === 'IMG'), false);
+    assert.equal(point.tooltip.tagName, 'SPAN'); assert.equal(point.tooltip.textContent, markup);
+    assert.equal(point.popup.tagName, 'DIV'); assert.ok(point.popup.textContent.includes(markup));
+    assert.equal(descendants(point.popup).some(node => node.tagName === 'B'), false);
     descendants(point.popup).find(node => node.tagName === 'BUTTON').fire('click');
-    assert.deepEqual(plain(selected[0]), {latitude:changed.points[0].latitude, longitude:changed.points[0].longitude, placeId:changed.points[0].placeId});
+    assert.deepEqual(plain(selected[0]), {latitude:reference.latitude, longitude:reference.longitude, placeId:reference.placeId});
     f.maps[0].fire('click', {latlng:{lat:39.875, lng:116.479}});
     assert.deepEqual(plain(selected[1]), {latitude:39.875, longitude:116.479});
     view.destroy(); f.maps[0].fire('click', {latlng:{lat:0, lng:0}}); assert.equal(selected.length, 2);

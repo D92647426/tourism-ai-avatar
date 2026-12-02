@@ -2,6 +2,8 @@
 
 此表在本轮交付时根据 GitHub 状态核对；后续状态以议题和 PR 页面为准。“已实现”表示代码与验证已提交，只有合并并关闭后才算正式完成。
 
+2026年12月2日，[#62 校园默认入口与资料管理](https://github.com/D92647426/tourism-ai-avatar/issues/62) 已实现，代码、浏览器证据和合并状态见关联 PR。用户可以从根路径访问燕小北，管理员发布后的目录即时用于公开读取和问答，并在重启后继续生效。[后台手册](campus_catalog_admin.md#L1)
+
 ## 已合并完成
 
 整合 PR [#27](https://github.com/D92647426/tourism-ai-avatar/pull/27) 已合入 main（ed420be），下列第一轮功能议题均已合并关闭。#14 后续由 PR #28 合入 main（f19098b）。
@@ -119,7 +121,7 @@ PR #51已合并，#50已完成关闭。用户已确认改为面向新生和访�
 | [#59](https://github.com/D92647426/tourism-ai-avatar/issues/59) | 建筑入口及可通行路线实地核验 | 后续开发 |
 | [#60](https://github.com/D92647426/tourism-ai-avatar/issues/60) | 其他校区内部地点与事务扩充 | 后续开发 |
 | [#61](https://github.com/D92647426/tourism-ai-avatar/issues/61) | 离开教学区与校门附近邀约 | 后续开发 |
-| [#62](https://github.com/D92647426/tourism-ai-avatar/issues/62) | 校园默认入口与资料管理迁移 | 后续开发 |
+| [#62](https://github.com/D92647426/tourism-ai-avatar/issues/62) | 校园默认入口与资料管理迁移 | 已实现，待评审 |
 | [#63](https://github.com/D92647426/tourism-ai-avatar/issues/63) | 总服务台关联父馆外观 | 后续小修 |
 
 当前实现处于独立功能分支，尚未合并。首版范围、接口、顺序及验收见[设计](superpowers/specs/2026-11-09-campus-assistant-design.md#L1)和[计划](superpowers/plans/2026-11-09-campus-demo.md#L1)，事实与来源见[校园核验](bjut_campus_research.md#L1)。#1、#2、#3仍为团队真实协作、互审和来源贡献记录事项。

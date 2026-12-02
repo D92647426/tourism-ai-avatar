@@ -1,6 +1,6 @@
 # 燕小北校园Demo运行手册
 
-2026年11月9日。校园页为北工大课程原型，适配桌面与手机浏览器。日常入口为 [校园页](http://localhost:8080/campus.html)，本机本轮打包预览为 [18089校园页](http://127.0.0.1:18089/campus.html)。预览进程由根代理管理，换机时按下列步骤重新启动。
+校园页为北工大课程原型，适配桌面与手机浏览器。日常入口为 [校园首页](http://localhost:8080/)，也可直接打开 `/campus.html`。换机时按下列步骤启动。
 
 ## 启动与配置
 
@@ -29,7 +29,7 @@ $env:JAVA_HOME = 'C:/Program Files/Java/jdk-19'
 & 'C:/Program Files/Java/jdk-19/bin/java.exe' -jar target/ai-guide-1.0.0.jar
 ```
 
-校园页读取独立打包目录。`/index.html`、`/admin.html`、`data/knowledge.json`等仍归属旧景区模块，管理员导入景区知识时校园目录继续使用打包内容。更新校园事实需修改目录、跑校验并重新构建。[目录加载](../src/main/java/com/guide/campus/CampusCatalog.java#L34)
+校园助手优先读取后台发布的目录，缺少有效发布文件时使用打包资料。进入 `/admin.html` 维护校区、地点、事项和素材。历史景区走 `/scenic`，原后台走 `/scenic-admin.html`。[校园维护步骤](campus_catalog_admin.md#L1)
 
 ## 首屏与通用操作
 
