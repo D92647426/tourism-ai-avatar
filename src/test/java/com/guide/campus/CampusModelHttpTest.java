@@ -209,6 +209,21 @@ class CampusModelHttpTest {
         });
     }
 
+    @Test void acceptingSimulatedLunchShowsTheCatalogEvenWithAModelConfigured() throws Exception {
+        List<JsonNode> requests = new ArrayList<>();
+        runProvider(n -> n == 1 ? toolMessage("get_place", "{\"placeId\":\"pingleyuan-library\"}", n)
+                : finalMessage("{\"reply\":\"继续聊图书馆。\",\"sceneAction\":{\"type\":\"KEEP_SCENE\",\"placeIds\":[],\"taskId\":null}}"),
+                requests, (service, session) -> {
+            ObjectNode request = service.current(session).put("requestId", "demo-lunch")
+                    .put("message", "看看附近吃什么").put("campusId", "pingleyuan").put("origin", "proactive_accept");
+            request.putObject("context").put("simulated", true).put("hour", 12).putNull("position");
+            ObjectNode turn = service.chat(session, request);
+            assertEquals("SHOW_DINING", turn.path("sceneAction").path("type").asText());
+            assertTrue(turn.path("reply").asText().contains("北区餐厅"));
+            return turn;
+        });
+    }
+
     @Test void modelUtilityAndSameBusinessPhotoPreserveTheOngoingTask() throws Exception {
         for (String type : Arrays.asList("KEEP_SCENE", "RETURN_STAGE", "SHOW_WEATHER", "SHOW_PLACE")) {
             String places = "SHOW_PLACE".equals(type) ? "[\"pingleyuan-card-service\"]" : "[]";

@@ -55,12 +55,17 @@
                 <label class="voice-select-label">声线<select id="voiceSelect" aria-label="选择声线"><option value="auto">系统中文</option><option value="local:character">角色声线</option></select></label>
                 <button id="companionToggle" class="text-button" type="button" aria-pressed="false">开启陪伴</button>
                 <button id="locatePosition" class="text-button" type="button">获取位置</button>
-                <button id="demoToggle" class="text-button" type="button" aria-expanded="false">情境演示</button>
+                <button id="demoToggle" class="text-button" type="button" aria-expanded="false" aria-controls="demoPanel">情境演示</button>
                 <button id="openLocationLab" class="text-button" type="button">地图测试</button>
                 <button id="newConversation" class="text-button" type="button">新对话</button>
             </div>
             <section id="demoPanel" class="demo-panel" aria-label="情境演示" hidden>
-                <span>模拟校园中的一小段时间</span><button id="demoDining" type="button">午间来到北区餐厅</button><button id="demoLibrary" type="button">来到图书馆</button><button id="exitDemo" class="text-button" type="button">退出模拟</button>
+                <span>课堂模拟</span>
+                <button id="demoDining" type="button">午间来到北区餐厅</button>
+                <button id="demoLibrary" type="button">来到图书馆</button>
+                <button id="demoTeachingDeparture" type="button">午间走出第四教学楼</button>
+                <button id="demoGateApproach" type="button">午间走到校门附近</button>
+                <button id="exitDemo" class="text-button" type="button">退出模拟</button>
             </section>
             <div class="environment"><span id="environmentStatus">真实时间与位置</span><span id="positionStatus">当前位置未确认</span><button id="recheckPosition" class="text-button" type="button" aria-describedby="recheckHelp" hidden>我仍在这里</button><span id="weatherStatus">天气暂未获取</span></div>
             <p id="recheckHelp" class="environment" hidden>确认当前仍在此处，帮助陪伴提供合适建议。每隔20秒可再次确认。</p>

@@ -25,8 +25,10 @@ final class CampusLocalAnswers {
             }
         }
         if (context.hasNonNull("campusId") && context.has("pendingMessage")) {
-            message = context.path("pendingMessage").asText() + "；" + message;
-            context.remove("pendingMessage");
+            JsonNode pending = context.remove("pendingMessage");
+            if (!"proactive_accept".equals(request.path("origin").asText())) {
+                message = pending.asText() + "；" + message;
+            }
         }
         String taskId = matchedTask(message);
         if (!taskId.isEmpty()) {
@@ -242,6 +244,7 @@ final class CampusLocalAnswers {
 
     private ObjectNode dining(ObjectNode context, ObjectNode turn) {
         context.remove("taskId");
+        context.remove("routePending");
         context.putNull("placeId");
         context.put("intent", "dining");
         ObjectNode action = (ObjectNode) turn.path("sceneAction");

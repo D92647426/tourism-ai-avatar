@@ -152,8 +152,8 @@
 | CampusWeatherController.current / CampusWeatherService.current | 天气第六端点、WGS84校验、Open-Meteo缓存与资料状态 | [HTTP](../src/main/java/com/guide/campus/CampusWeatherController.java#L27)、[service](../src/main/java/com/guide/campus/CampusWeatherService.java#L57) |
 | campus.html / campus.js.submit/render | 人物开场、持续对话、取消重试和统一轮次提交 | [页面](../src/main/resources/static/campus.html#L1)、[submit](../src/main/resources/static/js/campus.js#L119)、[render](../src/main/resources/static/js/campus.js#L72) |
 | CampusScene.create/render | 地点/事项/校区范围预览、天气正文与来源入口、返回舞台清理、资源版本及外部高德搜索 | [create](../src/main/resources/static/js/campus-scene.js#L55)、[render](../src/main/resources/static/js/campus-scene.js#L105) |
-| CampusEnvironment.create/setContext/exitDemo | confirmed/device/simulated证据分离、安静环境、前台定位与模拟退出 | [create](../src/main/resources/static/js/campus-environment.js#L4)、[setContext](../src/main/resources/static/js/campus-environment.js#L209)、[exitDemo](../src/main/resources/static/js/campus-environment.js#L192) |
-| CampusCompanion.create | 纯邀约状态、停留、冷却、接受复核 | [create](../src/main/resources/static/js/campus-companion.js#L16) |
+| CampusEnvironment.create/startDemo/exitDemo | 管理用户确认、设备定位和模拟位置，运行两步课堂预设并清除模拟证据 | [create](../src/main/resources/static/js/campus-environment.js#L4)、[startDemo](../src/main/resources/static/js/campus-environment.js#L188)、[exitDemo](../src/main/resources/static/js/campus-environment.js#L209) |
+| CampusCompanion.create/trigger | 计算前台停留或模拟移动气泡、忙态暂缓、冷却、接受复核 | [create](../src/main/resources/static/js/campus-companion.js#L21)、[trigger](../src/main/resources/static/js/campus-companion.js#L107) |
 | CampusVoice.create | 既有语音生命周期、公开声音设置、识别和静音 | [create](../src/main/resources/static/js/campus-voice.js#L4) |
 | verify_campus(base) | 运行中空Key服务的真实HTTP校园契约和三业务闭环 | [smoke helper](../scripts/smoke_teacher_project.py#L76) |
 

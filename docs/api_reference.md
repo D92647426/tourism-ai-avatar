@@ -267,6 +267,8 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 可选 `campusId/placeId/audience/origin/context`，校区与地点ID须在目录且相互一致，audience为student/staff/visitor/alumni，origin为user/choice/proactive_accept。正式建议点击发送返回的 `choices[].message` 并设置origin，选项版本守卫在客户端校验。
 
+用户接受饭点课堂邀约时发送 `origin=proactive_accept` 和 `context.simulated=true`。餐饮建议直接使用所选校区的资料。当前接受的邀约接替此前等待确认校区的问题，模拟移动状态保留在页面，移动后使用 `context.position=null`。[课堂餐饮分支](../src/main/java/com/guide/campus/CampusAssistantService.java#L101)
+
 ```json
 {"requestId":"request-001","conversationId":"从context获取","contextRevision":0,"message":"平乐园补卡","origin":"user","context":{"simulated":false,"position":null}}
 ```

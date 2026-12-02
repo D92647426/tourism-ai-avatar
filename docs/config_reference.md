@@ -145,6 +145,8 @@ REQ-047内部调用参数：GuideChatRequest.create 的 requireCorrectionOn400�
 
 内部可选 `CampusCompanion` 快照字段 `environmentRevision` 为非负安全整数，默认省略以兼容原轮次清空行为。页面自动维护物理环境版本，普通轮次仅撤销旧邀约。真实确认复核间隔固定20秒，复核按钮在可见、已开启、非模拟且空闲时提供。更改版本边界会影响停留连续性和旧邀约归属，需运行真实页面与纯模块回归。[适配器](../src/main/resources/static/js/campus-environment.js#L23)、[兼容回归](../tests/frontend/campus-companion.test.js#L19)
 
+内部可选 `movement` 默认空值。课堂预设产生 `kind/campusId/timestamp`，事件类型为 `leave-teaching` 或 `near-gate`，时间戳为模拟时钟的毫秒值。预设固定上海时间12:00，启动约1秒后推进30秒。修改后须回归前台、同校区、饭点、30秒有效期与点击接受行为。[预设实现](../src/main/resources/static/js/campus-environment.js#L188)、[边界测试](../tests/frontend/campus-companion-demo.test.js#L110)
+
 ## REQ-060 转场参数
 
 以下均为可选的页面内部样式参数，由打包CSS提供初值。

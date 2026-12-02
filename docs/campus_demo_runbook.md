@@ -67,7 +67,11 @@ $env:JAVA_HOME = 'C:/Program Files/Java/jdk-19'
 4. 选择实际食堂建议，进入对应地点预览，再按需查看路线。营业时段、价格和评分分别显示资料状态。
 5. 重新打开“情境演示”并点“退出模拟”。模拟事件与位置清除，页面重新请求真实定位。拒绝后当前位置未确认，找路会询问起点。
 
-“来到图书馆”使用同一模拟生命周期演示到馆用途。模拟仅用于课堂复现，正式陪伴需要页面可见、用户开启及有效位置证据。[模拟入口与退出](../src/main/resources/static/js/campus-environment.js#L180)、[陪伴规则](../src/main/resources/static/js/campus-companion.js#L16)
+“来到图书馆”使用同一模拟生命周期演示到馆用途。正式陪伴需要页面可见、用户开启及有效位置证据。[模拟入口](../src/main/resources/static/js/campus-environment.js#L188)、[陪伴规则](../src/main/resources/static/js/campus-companion.js#L107)
+
+### 走出教学楼与走到校门
+
+在“情境演示”选择“午间走出第四教学楼”或“午间走到校门附近”。约1秒后，模拟时间从12:00推进到12:00:30，状态显示已离开教学楼或到达校门附近。空闲时出现标有“课堂模拟”的气泡。点击“好，看看吧”后查看校内餐厅、资料核验日期和来源，或用高德搜索当前校区周边餐饮。可以重复选择预设，或者点“退出模拟”回到真实环境。[场景步骤](superpowers/plans/2026-12-02-companion-walkthroughs.md#L1)、[高德搜索文档](https://lbs.amap.com/api/uri-api/guide/search/search)
 
 ## 模型、声音与环境边界
 
@@ -75,7 +79,7 @@ $env:JAVA_HOME = 'C:/Program Files/Java/jdk-19'
 
 系统声音需浏览器允许自动播放及设备中文声线，首次手势后可点回听。语音输入需要麦克风权限和浏览器识别支持，失败后直接打字。公开配置只消费声线、音量、语速。选择角色声线需启动独立本地语音服务并登录，服务不可用会回退系统声音。真实GPU、手机声音、麦克风与Android桥接继续按设备验收。[声音适配](../src/main/resources/static/js/campus-voice.js#L4)、[角色语音手册](local_voice_runbook.md#L1)
 
-全部建筑入口坐标未知，GPS只报告设备位置与精度，建筑身份采用明确用户确认或模拟。饭点规则使用上海时间、30秒位置时效、40米精度、30秒停留与两次至少相隔20秒采样，已核验区域接入前使用确认地点。真实地图距离、路网导航、餐饮评分、教学区离开和校门事件列为后续，跨校区事项随资料逐项补齐。[设计规则](superpowers/specs/2026-11-09-campus-assistant-design.md#L70)
+全部建筑入口坐标未知，GPS只报告设备位置与精度，建筑身份采用明确用户确认或模拟。饭点规则使用上海时间、30秒位置时效、40米精度、30秒停留与两次至少相隔20秒采样，已核验区域接入前使用确认地点。教学楼与校门预设在模拟移动后清除路线起点。真实离开事件、校门区域、地图距离与步行路网待实地验收，校外评分和菜品资料待接入。[设计规则](superpowers/specs/2026-11-09-campus-assistant-design.md#L70)
 
 天气接Open-Meteo，10分钟缓存，显示天气资料时间、获取时间与陈旧状态。根代理记录本机2026年11月9日一次实际请求可达，天气资料时间18点30分、6℃，以后以界面当次状态为准。[天气实现](../src/main/java/com/guide/campus/CampusWeatherService.java#L57)
 

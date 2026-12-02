@@ -3,6 +3,7 @@
     'use strict';
     function create(options) {
         var confirmedPosition = null, devicePosition = null, simulatedPosition = null;
+        var demoMovement = null;
         var simulated = false, simulatedCampusId = null, manualSimulation = false, demoTime = 0, demoAnchor = 0, enabled = false;
         var generation = 0, actionGeneration = 0, demoTimer = null, pulseTimer = null, currentOffer = null, weather = null;
         var context = {}, disposed = false, serverOffset = null, watchId = null, pollTimer = null, exitBoundary = null;
@@ -34,16 +35,16 @@
             companion.update({visible:!document.hidden, busy:busy, contextRevision:context.contextRevision || 0,
                 environmentRevision:environmentRevision,
                 campusId:campusId(), placeId:position && position.placeId,
-                position:position, hour:hour(), simulated:simulated, quiet:quiet()});
+                position:position, movement:demoMovement, hour:hour(), simulated:simulated, quiet:quiet()});
             currentOffer = companion.offer();
             byId('proactiveOffer').hidden = !currentOffer;
             if (currentOffer) byId('offerMessage').textContent = currentOffer.message;
             var p = place(position && position.placeId);
-            var clockText = new Date(displayTime() + 8 * 3600000).toISOString().slice(11,16);
-            byId('environmentStatus').textContent = simulated ? '模拟时间 ' + clockText + ' · ' + (p ? p.name : '位置待定')
+            var clockText = new Date(displayTime() + 8 * 3600000).toISOString().slice(11,demoMovement ? 19 : 16);
+            byId('environmentStatus').textContent = simulated ? '模拟时间 ' + clockText + ' · ' + (demoMovement ? '课堂演示' : p ? p.name : '位置待定')
                 : '真实时间 ' + clockText + ' · 上海 · ' + (serverOffset === null ? '设备时间' : '服务器校时');
             byId('environmentStatus').dataset.simulated = String(simulated);
-            byId('positionStatus').textContent = p ? (simulated ? '模拟位置 ' : '已确认在 ') + p.name
+            byId('positionStatus').textContent = demoMovement ? '模拟情境 ' + demoMovement.label : p ? (simulated ? '模拟位置 ' : '已确认在 ') + p.name
                 : position ? (simulated ? '模拟坐标，具体建筑未指定' : '已获取设备位置，具体建筑未确认') : '当前位置未确认';
             byId('companionToggle').textContent = enabled ? '陪伴已开' : '开启陪伴';
             byId('companionToggle').setAttribute('aria-pressed', String(enabled));
@@ -127,6 +128,7 @@
             generation++; stopWatch(); clearTimeout(demoTimer); demoTimer = null; clearOffer(); companion.reset();
             environmentRevision++; recheck = null;
             confirmedPosition = null; devicePosition = null; simulatedPosition = null;
+            demoMovement = null;
         }
         /** REQ-061: validate and freeze the explicit point before crossing an asynchronous boundary. */
         function virtualInput(input) {
@@ -153,7 +155,9 @@
          * Input fields and map subscription contract are documented in docs/api_reference.md.
          */
         async function applyVirtualPosition(input) {
-            var next = virtualInput(input);
+            return enterSimulation(virtualInput(input));
+        }
+        async function enterSimulation(next, movement) {
             if (disposed || document.hidden) return false;
             var intent = ++actionGeneration;
             try { if (await options.onBoundary() === false) return false; }
@@ -163,10 +167,13 @@
             var clock = new Date(Date.now() + 8 * 3600000);
             clock.setUTCHours(next.hour - 8,next.minute,0,0); demoTime = clock.getTime();
             demoAnchor = Date.now();
-            simulatedPosition = Object.assign({},next.position,{timestamp:demoTime});
+            simulatedPosition = next.position ? Object.assign({},next.position,{timestamp:demoTime}) : null;
+            if (movement) demoMovement = {label:movement.before};
             enabled = true; companion.setEnabled(true);
             byId('weatherStatus').textContent = '模拟天气 晴 18℃'; weatherEvidence(null); update();
-            byId('demoPanel').hidden = true; byId('demoToggle').setAttribute('aria-expanded','false');
+            var panel = byId('demoPanel'), toggle = byId('demoToggle');
+            if (panel.contains(document.activeElement)) toggle.focus();
+            panel.hidden = true; toggle.setAttribute('aria-expanded','false');
             return true;
         }
         /** REQ-061: a deliberate clock advance supplies the next sample at the same virtual point. */
@@ -177,16 +184,26 @@
             demoTime = now() + seconds * 1000; demoAnchor = Date.now();
             simulatedPosition = Object.assign({},simulatedPosition,{timestamp:demoTime}); update(); return true;
         }
-        async function startDemo(id) {
-            var p = place(id), operation = applyVirtualPosition({campusId:p.campusId,placeId:id,hour:12,minute:0});
+        /** REQ-057: run a built-in classroom preset with one 30-second virtual step. See docs/campus_demo_runbook.md. */
+        async function startDemo(id, movement) {
+            var p = place(id), campus = p ? p.campusId : 'pingleyuan';
+            if (id && !p || !options.catalog.campuses.some(function (item) { return item.id === campus; })) return;
+            var position = p ? {source:'simulated', placeId:p.id} : null;
+            var operation = enterSimulation({campusId:campus,hour:12,minute:0,position:position}, movement);
             var intent = actionGeneration;
             if (!await operation || intent !== actionGeneration || disposed || document.hidden) return;
             manualSimulation = false;
             var token = generation;
             demoTimer = setTimeout(function () {
-                if (token !== generation || !simulated || document.hidden || disposed) return;
+                if (token !== generation || intent !== actionGeneration || !simulated || document.hidden || disposed) return;
                 demoTimer = null; demoTime += 30000; demoAnchor = Date.now();
-                simulatedPosition = Object.assign({},simulatedPosition,{timestamp:demoTime}); update();
+                if (movement) {
+                    simulatedPosition = null;
+                    demoMovement = {kind:movement.kind,campusId:campus,timestamp:demoTime,label:movement.after};
+                } else {
+                    simulatedPosition = Object.assign({},simulatedPosition,{timestamp:demoTime});
+                }
+                update();
             }, 1000);
         }
         async function exitDemo() {
@@ -241,16 +258,27 @@
         byId('dismissOffer').addEventListener('click', function () { companion.dismiss(); clearOffer(); });
         byId('companionToggle').addEventListener('click', function () {
             enabled = !enabled; companion.setEnabled(enabled);
-            if (!enabled) { generation++; stopWatch(); clearOffer(); }
+            if (!enabled) {
+                actionGeneration++; generation++;
+                stopWatch(); clearTimeout(demoTimer); demoTimer = null;
+                demoMovement = null; clearOffer();
+            }
             update(); if (enabled && !simulated) locate();
         });
         byId('locatePosition').addEventListener('click', locate);
         byId('demoToggle').addEventListener('click', function () { var panel = byId('demoPanel'); panel.hidden = !panel.hidden; byId('demoToggle').setAttribute('aria-expanded',String(!panel.hidden)); });
         byId('demoDining').addEventListener('click', function () { startDemo('pingleyuan-north-dining'); });
         byId('demoLibrary').addEventListener('click', function () { startDemo('pingleyuan-library'); });
+        byId('demoTeachingDeparture').addEventListener('click', function () {
+            startDemo('pingleyuan-fourth-teaching', {kind:'leave-teaching',before:'在第四教学楼',after:'已离开第四教学楼'});
+        });
+        byId('demoGateApproach').addEventListener('click', function () {
+            startDemo(null, {kind:'near-gate',before:'在校内步行',after:'已到校门附近'});
+        });
         byId('exitDemo').addEventListener('click', exitDemo);
         document.addEventListener('visibilitychange', function () {
             actionGeneration++; generation++; stopWatch(); clearTimeout(demoTimer); clearOffer();
+            demoTimer = null; demoMovement = null;
             if (document.hidden) { devicePosition = null; simulatedPosition = null; update(); }
             else if (!simulated) { update(); if (enabled) locate(); }
             else { simulatedPosition = null; update(); byId('positionStatus').textContent = '模拟采样已暂停，请重新选择情境'; }
