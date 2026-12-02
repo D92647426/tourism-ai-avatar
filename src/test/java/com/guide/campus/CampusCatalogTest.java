@@ -231,6 +231,20 @@ class CampusCatalogTest {
     }
 
     @Test
+    void rejectsExteriorPhotoLinksToUnknownForeignOrPhotolessPlaces() {
+        for (String target : java.util.Arrays.asList("missing", "tongzhou-jixue-library",
+                "pingleyuan-library-service-desk", "pingleyuan-card-service")) {
+            assertRejected(root -> {
+                for (JsonNode place : root.path("places")) {
+                    if ("pingleyuan-library-service-desk".equals(place.path("id").asText())) {
+                        ((ObjectNode) place).put("exteriorPhotoPlaceId", target);
+                    }
+                }
+            }, "exteriorPhotoPlaceId");
+        }
+    }
+
+    @Test
     void rejectsInvalidShapeMissingFieldsAndInventedUnverifiedCoordinates() {
         assertRejected(root -> root.put("places", "invalid"), "places");
         assertRejected(root -> ((ObjectNode) root.path("places").get(0)).put("id", " "), "id");

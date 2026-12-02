@@ -67,7 +67,7 @@
 | 月亮湖 | 校园探索背景 | [JPG](https://admissions.bjut.edu.cn/__local/B/FB/41/C4771E064141BC6DE678ED0BFBA_92911EC9_158CA.jpg) |
 | 礼堂 | 礼堂场景背景 | [JPG](https://admissions.bjut.edu.cn/__local/5/FB/90/7A1985533FD803063D8246B626B_FE0350FD_1AB5F.jpg) |
 
-招生图集支持建筑级图注，拍摄日期和开放复用许可未标明。窗口、内部房间和食堂具体菜品图片仍需补录。图库中的外观图关联到建筑，室内分区图片关联到具体分区。实际像素、尺寸和可加载性在接入时逐张检查。[官方图集](https://admissions.bjut.edu.cn/xysh/bgdyx/xydt.htm)
+招生图集支持建筑级图注，拍摄日期和开放复用许可未标明。窗口、内部房间和食堂具体菜品图片仍需补录。图库中的外观图关联到建筑，室内分区图片关联到具体分区。总服务台、多媒体阅览区和研讨室的实景请求借用逸夫图书馆外观，图注使用招生图集来源，楼层和办事信息沿用图书馆资料。[官方图集](https://admissions.bjut.edu.cn/xysh/bgdyx/xydt.htm)、[总服务台目录](../src/main/resources/campus/catalog.json#L567)
 
 北京日报转载学校信息化负责人访谈，记载融合门户与移动门户已有AI校园助手“燕小北”。课程项目应标识课程原型，并对照既有助手验证原创体验。[访谈报道](https://peking.bjd.com.cn/content/s6985d290e4b0cd719e9d4c74.html)
 

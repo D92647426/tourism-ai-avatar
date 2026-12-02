@@ -199,6 +199,28 @@ class CampusAssistantTest {
         assertEquals("library-computer", ask("还要注意什么").path("sceneAction").path("taskId").asText());
     }
 
+    @Test void borrowingDeskPhotoShowsLibraryExteriorWithoutChangingTheRoute() {
+        ask("我在平乐园");
+        ask("我在四教");
+        ObjectNode borrowing = ask("我想找书借还");
+        assertEquals("pingleyuan-library-service-desk", borrowing.path("context").path("placeId").asText());
+        assertEquals("pingleyuan-fourth-teaching", borrowing.path("context").path("position").path("placeId").asText());
+
+        ObjectNode photo = ask("看看当前地点实景");
+        assertEquals("SHOW_PLACE", photo.path("sceneAction").path("type").asText());
+        assertEquals("pingleyuan-library", photo.path("sceneAction").path("placeIds").path(0).asText());
+        assertTrue(photo.path("reply").asText().contains("逸夫图书馆的外观"));
+        assertEquals("https://lib.bjut.edu.cn/tsggk/fwsj.htm", photo.path("references").path(0).path("url").asText());
+        assertEquals("library-borrow", photo.path("context").path("taskId").asText());
+        assertEquals("pingleyuan-library-service-desk", photo.path("context").path("placeId").asText());
+        assertEquals(borrowing.path("context").path("position"), photo.path("context").path("position"));
+
+        ObjectNode route = ask("带我过去");
+        assertEquals("SHOW_ROUTE", route.path("sceneAction").path("type").asText());
+        assertEquals("pingleyuan-library-service-desk", route.path("sceneAction").path("placeIds").path(0).asText());
+        assertEquals(borrowing.path("context").path("position"), route.path("context").path("position"));
+    }
+
     @Test void changingTaskWithUnknownDestinationDoesNotReuseOldDestination() {
         ask("平乐园补卡");
         ObjectNode sports = ask("体育签到在哪");

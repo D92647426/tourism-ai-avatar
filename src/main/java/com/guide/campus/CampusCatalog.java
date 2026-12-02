@@ -136,6 +136,7 @@ public class CampusCatalog {
     }
 
     private void validateAssets(Map<String, ObjectNode> assets) {
+        Set<String> placesWithPhotos = new HashSet<>();
         for (ObjectNode asset : assets.values()) {
             requireTexts(asset, "alt", "license");
             validateSourceUrl(asset);
@@ -153,6 +154,9 @@ public class CampusCatalog {
                 if (!containsText(place.path("assetIds"), asset.path("id").asText())) {
                     throw new IllegalArgumentException("Asset association missing from place " + placeId.asText());
                 }
+                if ("photo".equals(asset.path("kind").asText())) {
+                    placesWithPhotos.add(placeId.asText());
+                }
             }
         }
         for (ObjectNode place : places.values()) {
@@ -164,6 +168,13 @@ public class CampusCatalog {
                 }
                 if (!asset.path("placeId").equals(place.path("id")) || !linkedIds.add(assetId.asText())) {
                     throw new IllegalArgumentException("Asset association does not match place " + place.path("id").asText());
+                }
+            }
+            if (place.has("exteriorPhotoPlaceId")) {
+                ObjectNode exterior = requireReference(place, "exteriorPhotoPlaceId", places, "exteriorPhotoPlaceId");
+                if (exterior == place || !exterior.path("campusId").equals(place.path("campusId"))
+                        || !placesWithPhotos.contains(exterior.path("id").asText())) {
+                    throw new IllegalArgumentException("Invalid exteriorPhotoPlaceId for " + place.path("id").asText());
                 }
             }
         }

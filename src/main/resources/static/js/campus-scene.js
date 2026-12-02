@@ -138,6 +138,9 @@
         }
         function detailsFor(p, own, context, route) {
             var area = element('div'), campus = catalog.campuses.find(function (c) { return c.id === p.campusId; });
+            var target = place(context.placeId);
+            var destination = !route && target && target.exteriorPhotoPlaceId === p.id ? target : p;
+            if (destination !== p) area.appendChild(element('p', '当前目的地为' + destination.name, 'scene-meta'));
             var asset = photoFor(p); if (asset) area.appendChild(photo(asset, own, true));
             area.appendChild(element('p', p.summary));
             area.appendChild(element('p', p.address));
@@ -159,10 +162,11 @@
                 var plan = element('img', null, 'floorplan'); plan.src = floor.path; plan.alt = floor.alt; plan.loading = 'lazy'; full.appendChild(plan); layout.appendChild(full);
                 layout.appendChild(link('图书馆官方布局', floor.sourceUrl)); area.appendChild(layout);
             }
-            if (campus) area.appendChild(liveMap(campus,p.id));
+            if (campus) area.appendChild(liveMap(campus,destination.id));
             var actions = element('div', null, 'scene-actions');
-            var keyword = '北京工业大学 ' + (campus ? campus.name : '') + ' ' + p.name + ' ' + p.address;
-            actions.appendChild(link('在高德搜索这个地点', 'https://uri.amap.com/search?keyword=' + encodeURIComponent(keyword) + '&city=' + encodeURIComponent('北京') + '&view=map&src=bjut-campus-demo'));
+            var keyword = '北京工业大学 ' + (campus ? campus.name : '') + ' ' + destination.name + ' ' + destination.address;
+            actions.appendChild(link(destination === p ? '在高德搜索这个地点' : '在高德搜索目的地',
+                'https://uri.amap.com/search?keyword=' + encodeURIComponent(keyword) + '&city=' + encodeURIComponent('北京') + '&view=map&src=bjut-campus-demo'));
             actions.appendChild(link('查看学校资料', p.sourceUrl)); area.appendChild(actions);
             area.appendChild(element('p', '外部地图搜索结果请先核对，再选择导航。', 'scene-meta'));
             return area;
