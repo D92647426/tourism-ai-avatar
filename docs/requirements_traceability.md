@@ -203,3 +203,7 @@ REQ-055限定复审补齐无关地点照片切换后的导航闭环。同业务�
 ## REQ-065 全身跟随与情境动作
 
 按用户给出的dsh-pet示例选取学习、用餐、思考、馋嘴、庆祝与疑惑，三套衣装共12套关键姿态。学习及用餐采用侧身构图，加入全身位移、倾斜、后翼与重心动画，跟随用户关键词和结构化场景，并提供8秒手动预览、自动开关及取消边界。[动作说明](avatar_actions.md#L1)、[选择与控制](../src/main/resources/static/js/campus-avatar-actions.js#L14)、[模型加载](../src/main/resources/static/js/campus-avatar.js#L193)、[TEST-065](../tests/frontend/campus-avatar.test.js#L282)。
+
+## REQ-066 图书馆总服务台实景
+
+对应 [#63](https://github.com/D92647426/tourism-ai-avatar/issues/63)。平乐园找书借还后显示父馆外观和照片来源。沿途定位与具体办事目标保留，高德入口搜索二层总服务台。目录启动校验限制为同校区不同地点且具有原始照片的关联。[目录](../src/main/resources/campus/catalog.json#L567)、[页面预览](../src/main/resources/static/js/campus-scene.js#L139)、[TEST-066](test_reference.md#L359)

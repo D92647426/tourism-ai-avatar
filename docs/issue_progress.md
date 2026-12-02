@@ -159,3 +159,7 @@ PR #66、#68与[PR #70](https://github.com/D92647426/tourism-ai-avatar/pull/70)�
 本轮已推送codex/avatar-campus-actions并提交[PR #73](https://github.com/D92647426/tourism-ai-avatar/pull/73)，覆盖REQ-064与REQ-065的代码、资源、测试及文档。2026年11月16日重新执行386项前端、318项Java、9项人物资产、文档链接与独立JAR冒烟均通过，远端自动检查及合并状态以PR记录为准。后续设备验收覆盖实体手机、角色音色及长期性能。
 
 本轮提交项为PR #73。后续议题继续为[#55 主动陪伴](https://github.com/D92647426/tourism-ai-avatar/issues/55)、[#58 餐饮评分](https://github.com/D92647426/tourism-ai-avatar/issues/58)、[#59 入口与路网核验](https://github.com/D92647426/tourism-ai-avatar/issues/59)、[#60 其他校区](https://github.com/D92647426/tourism-ai-avatar/issues/60)、[#61 更多主动情境](https://github.com/D92647426/tourism-ai-avatar/issues/61)、[#62 默认入口与资料管理](https://github.com/D92647426/tourism-ai-avatar/issues/62)、[#63 父馆照片关联](https://github.com/D92647426/tourism-ai-avatar/issues/63)。团队#1～#3继续按真实协作记录推进。
+
+## 2026-12-02 图书馆总服务台实景
+
+PR #73 已合并，合并提交 `9a3ff16`。[#63](https://github.com/D92647426/tourism-ai-avatar/issues/63) 已实现外观及来源展示，保留二层总服务台的导航目标，合并及关闭状态见议题关联的 PR。[需求与测试](requirements_traceability.md#L207)

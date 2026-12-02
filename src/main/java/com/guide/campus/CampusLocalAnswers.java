@@ -192,13 +192,13 @@ final class CampusLocalAnswers {
         choice(choices, "公共电脑", "想用公共电脑查资料", "ask");
     }
 
-    /** REQ-055: use the existing verified library exterior for its areas without their own photos. */
+    /**
+     * REQ-066: return the photo owner for a catalog place, or the original place (including null)
+     * when it has no exterior association. Field and validation are described in docs/api_reference.md.
+     */
     private ObjectNode photoPlace(ObjectNode place) {
-        if (place != null && "library-area".equals(place.path("category").asText())
-                && place.path("assetIds").isEmpty() && place.path("id").asText().startsWith("pingleyuan-library-")) {
-            return catalog.place("pingleyuan-library");
-        }
-        return place;
+        return place != null && place.has("exteriorPhotoPlaceId")
+                ? catalog.place(place.path("exteriorPhotoPlaceId").asText()) : place;
     }
 
     private ObjectNode serviceTask(ObjectNode context, ObjectNode turn) {

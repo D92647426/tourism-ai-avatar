@@ -126,7 +126,7 @@ HTTP脚本接收 `--jar`、`--java`、`--port`、`--timeout`，默认Java命令j
 5. 首个三场景Demo通过独立campus.html和打包校园目录交付。默认首页及校园资料后台的完整切换由[迁移议题](https://github.com/D92647426/tourism-ai-avatar/issues/62)承接，当前修改校园JSON后需重新构建。
 6. 将普通对话版本与物理证据版本分开，并增加“我仍在这里”显式复核。代价是人工确认场景需要复核操作，自动到楼感知继续依赖区域核验。
 7. 为修掉审查遗留的错误导航，额外完成一次范围限定的照片切换修复和复核。代价是增加了这轮验证时间。
-8. 总服务台的父馆外观关联记录为[后续小修](https://github.com/D92647426/tourism-ai-avatar/issues/63)。代价是该服务点目前显示暂无照片，具体业务与导航目标仍可用。
+8. 首版的总服务台照片关联缺口由 [#63](https://github.com/D92647426/tourism-ai-avatar/issues/63) 补齐。选“找书借还”后输入“看看当前地点实景”，可查看逸夫图书馆外观和图注来源。再说“带我过去”，助手沿用二层总服务台作为目标。[对话验证](../src/test/java/com/guide/campus/CampusAssistantTest.java#L202)
 
 [人物透明素材](../src/main/resources/static/media/campus/yanxiaobei.png)采用内置image_gen进行AI辅助二维重建，边缘与面部部分细节由模型重构。[完整提示词与处理记录](../src/main/resources/static/media/campus/processing.json#L1)随项目保存，素材来源及许可状态见[来源清单](../src/main/resources/static/media/campus/SOURCES.md#L1)。
 

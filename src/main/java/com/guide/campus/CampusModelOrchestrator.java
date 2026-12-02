@@ -148,10 +148,27 @@ final class CampusModelOrchestrator {
             if (Arrays.asList("SHOW_PLACE", "SHOW_ROUTE", "SHOW_DINING").contains(type) && places.isEmpty()) throw new IllegalStateException("Missing place");
             validateRelationship(accepted, context);
         }
+        JsonNode localAction = local.path("sceneAction");
+        if (isLinkedExteriorPreview(localAction, context)
+                && (!accepted.path("type").equals(localAction.path("type"))
+                || !accepted.path("placeIds").equals(localAction.path("placeIds"))
+                || accepted.hasNonNull("taskId"))) {
+            throw new IllegalStateException("Model did not retain the linked exterior preview");
+        }
         CampusLocalAnswers.reply(local, text);
         local.put("mode", "deepseek");
         local.set("sceneAction", accepted);
         return local;
+    }
+
+    /** REQ-066: matches a local exterior preview to the active service destination in docs/api_reference.md. */
+    private boolean isLinkedExteriorPreview(JsonNode action, JsonNode context) {
+        JsonNode places = action.path("placeIds");
+        if (!"SHOW_PLACE".equals(action.path("type").asText()) || places.size() != 1) {
+            return false;
+        }
+        ObjectNode destination = catalog.place(context.path("placeId").asText());
+        return destination != null && destination.path("exteriorPhotoPlaceId").equals(places.path(0));
     }
 
     private void validateRelationship(ObjectNode action, ObjectNode context) {

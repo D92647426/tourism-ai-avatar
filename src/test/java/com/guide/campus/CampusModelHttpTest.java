@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.guide.service.AiCompletionClient;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpSession;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -225,16 +227,41 @@ class CampusModelHttpTest {
         }
     }
 
-    @Test void modelPhotoOfLibraryAreaPreservesItsServiceDestination() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "平乐园想用公共电脑查资料, library-computer, pingleyuan-library-computer-area",
+            "平乐园想找书借还, library-borrow, pingleyuan-library-service-desk"
+    })
+    void modelPhotoOfLibraryAreaPreservesItsServiceDestination(String intent, String taskId, String placeId) throws Exception {
         runProvider(n -> n == 2 ? toolMessage("get_place", "{\"placeId\":\"pingleyuan-library\"}", n)
                 : n == 3 ? finalMessage("{\"reply\":\"这里是图书馆外观。\",\"sceneAction\":{\"type\":\"SHOW_PLACE\",\"placeIds\":[\"pingleyuan-library\"],\"taskId\":null}}")
                 : toolMessage("unknown_tool", "{}", n), new ArrayList<>(), (service, session) -> {
-            chat(service, session, "平乐园想用公共电脑查资料");
+            chat(service, session, intent);
             ObjectNode photo = chat(service, session, "看看这个地点的实景");
             assertEquals("deepseek", photo.path("mode").asText());
             assertEquals("pingleyuan-library", photo.path("sceneAction").path("placeIds").path(0).asText());
-            assertEquals("library-computer", photo.path("context").path("taskId").asText());
-            assertEquals("pingleyuan-library-computer-area", photo.path("context").path("placeId").asText());
+            assertEquals(taskId, photo.path("context").path("taskId").asText());
+            assertEquals(placeId, photo.path("context").path("placeId").asText());
+            return photo;
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SHOW_PLACE, true", "KEEP_SCENE, false"})
+    void conflictingModelSceneFallsBackToLinkedExterior(String type, boolean showDesk) throws Exception {
+        String places = showDesk ? "[\"pingleyuan-library-service-desk\"]" : "[]";
+        runProvider(n -> n == 2 ? toolMessage("get_place", "{\"placeId\":\"pingleyuan-library-service-desk\"}", n)
+                : n == 3 ? finalMessage("{\"reply\":\"该地点没有照片。\",\"sceneAction\":{\"type\":\"" + type
+                        + "\",\"placeIds\":" + places + ",\"taskId\":null}}")
+                : toolMessage("unknown_tool", "{}", n), new ArrayList<>(), (service, session) -> {
+            chat(service, session, "平乐园想找书借还");
+            ObjectNode photo = chat(service, session, "看看这个地点的实景");
+            assertEquals("local-fallback", photo.path("mode").asText());
+            assertEquals("SHOW_PLACE", photo.path("sceneAction").path("type").asText());
+            assertEquals("pingleyuan-library", photo.path("sceneAction").path("placeIds").path(0).asText());
+            assertTrue(photo.path("reply").asText().contains("逸夫图书馆的外观"));
+            assertEquals("library-borrow", photo.path("context").path("taskId").asText());
+            assertEquals("pingleyuan-library-service-desk", photo.path("context").path("placeId").asText());
             return photo;
         });
     }

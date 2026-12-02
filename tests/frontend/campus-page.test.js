@@ -109,6 +109,27 @@ test('library scene uses actual catalog, bounded choices, safe CSRF and no inven
     assert.match(p.nodes.get('positionStatus').textContent,/未确认/);
     assert.equal(p.nodes.get('conversation').hidden,false);
 });
+
+test('library exterior preview credits the photo and keeps the service desk in map search', async () => {
+    const p = page();
+    await flush();
+    p.send('看看当前地点实景');
+    await flush();
+    p.chats()[0].resolve(response(turn(1, 'pingleyuan-library', {
+        context:{campusId:'pingleyuan',placeId:'pingleyuan-library-service-desk',taskId:'library-borrow'}
+    })));
+    await flush();
+
+    const content = p.nodes.get('sceneContent');
+    const details = content.children[1];
+    const figure = details.children.find(node => node.tagName === 'FIGURE');
+    assert.equal(figure.children[0].src, '/media/campus/library.jpg');
+    assert.match(figure.children[1].textContent, /图书馆外观.*官方来源/);
+    assert.equal(new URL(figure.children[1].children[0].href).hostname, 'admissions.bjut.edu.cn');
+    assert.match(content.textContent, /当前目的地为二层总服务台/);
+    const search = details.children.find(node => node.classList.contains('scene-actions')).children[0];
+    assert.match(new URL(search.href).searchParams.get('keyword'), /二层总服务台/);
+});
 test('new conversation isolates late responses and photo callbacks', async () => {
     const p=page();await flush();p.send('图书馆');await flush();p.chats()[0].resolve(response(turn(1)));await flush();
     const oldImage=p.images[0], oldLoad=oldImage.onload;

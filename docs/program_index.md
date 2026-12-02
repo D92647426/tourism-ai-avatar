@@ -163,7 +163,7 @@ API、配置与使用步骤见 [校园API](api_reference.md#L252)、[运行手�
 `CampusLocalAnswers.reconcile` 在模型动作验证完成后统一业务条件与当前建议，复用本地事项变体和图书馆用途选项。`CampusEnvironment.syncEnvironment` 维护物理证据版本，位置复核按钮仅把真实点击作为新确认。[最终协调](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L144)、[环境版本](../src/main/resources/static/js/campus-environment.js#L23)、[显式复核](../src/main/resources/static/js/campus-environment.js#L231)
 
 
-`CampusLocalAnswers.photoPlace` 共用当前地点照片及已知本部library-area父馆外观映射。照片意图在模型增强前更新浏览目标，最终协调按实际地点关联判定业务连续性。[照片映射](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L196)、[照片入口](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L60)
+`CampusLocalAnswers.photoPlace` 按目录的 `exteriorPhotoPlaceId` 解析父馆外观。本部总服务台、多媒体阅览区和研讨室借用逸夫图书馆外观。模型场景冲突回退本地，场景地图读取具体目标。[照片映射](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L199)、[模型回退](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L152)、[地图目标](../src/main/resources/static/js/campus-scene.js#L139)
 
 ## REQ-060 场景转场模块
 
