@@ -192,7 +192,10 @@ final class CampusLocalAnswers {
         choice(choices, "公共电脑", "想用公共电脑查资料", "ask");
     }
 
-    /** REQ-066: resolve the preview owner via the catalog's validated exterior photo association. */
+    /**
+     * REQ-066: return the photo owner for a catalog place, or the original place (including null)
+     * when it has no exterior association. Field and validation are described in docs/api_reference.md.
+     */
     private ObjectNode photoPlace(ObjectNode place) {
         return place != null && place.has("exteriorPhotoPlaceId")
                 ? catalog.place(place.path("exteriorPhotoPlaceId").asText()) : place;

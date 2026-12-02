@@ -360,4 +360,4 @@ REQ-063的3项[设计资产回归](../tests/test_avatar_design_assets.py#L13)使
 
 执行 `mvn -Dtest=CampusAssistantTest,CampusCatalogTest,CampusModelHttpTest test` 和 `node --test tests/frontend/campus-page.test.js`。预期借还书后预览逸夫图书馆外观，位置、事项与服务台导航目标可连续使用。校验拒绝指向未知、不同校区、自身或无照片地点的关联。页面显示实际照片图注来源，高德搜索词包含二层总服务台。失败先核对目录关系和场景的 `context.placeId`，再查模型最终协调和地图目标。[对话闭环](../src/test/java/com/guide/campus/CampusAssistantTest.java#L202)、[模型增强](../src/test/java/com/guide/campus/CampusModelHttpTest.java#L230)、[目录校验](../src/test/java/com/guide/campus/CampusCatalogTest.java#L234)、[页面验收](../tests/frontend/campus-page.test.js#L113)
 
-完整验收通过321项Java、387项前端、文档链接与独立JAR HTTP冒烟。实际浏览器复现“第四教学楼 → 找书借还 → 看实景 → 带我过去”，预览同时显示父馆来源和二层总服务台目标，高德入口搜索词核对成功。[界面截图](screenshots/issue-63-library-service-desk.png)
+实际浏览器复现“第四教学楼 → 找书借还 → 看实景 → 带我过去”，预览同时显示父馆来源和二层总服务台目标，高德入口搜索词核对成功。模拟模型指向服务台或保留旧场景时，均回到本地外观及答复。[界面截图](screenshots/issue-63-library-service-desk.png)、[模型冲突验证](../src/test/java/com/guide/campus/CampusModelHttpTest.java#L249)

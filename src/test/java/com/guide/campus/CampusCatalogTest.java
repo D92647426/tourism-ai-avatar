@@ -232,16 +232,22 @@ class CampusCatalogTest {
 
     @Test
     void rejectsExteriorPhotoLinksToUnknownForeignOrPhotolessPlaces() {
-        for (String target : java.util.Arrays.asList("missing", "tongzhou-jixue-library",
-                "pingleyuan-library-service-desk", "pingleyuan-card-service")) {
-            assertRejected(root -> {
-                for (JsonNode place : root.path("places")) {
-                    if ("pingleyuan-library-service-desk".equals(place.path("id").asText())) {
-                        ((ObjectNode) place).put("exteriorPhotoPlaceId", target);
-                    }
+        assertRejectedExteriorLink("pingleyuan-library-service-desk", "missing");
+        assertRejectedExteriorLink("tongzhou-jixue-library", "pingleyuan-library");
+        assertRejectedExteriorLink("pingleyuan-library", "pingleyuan-library");
+        assertRejectedExteriorLink("pingleyuan-library-service-desk", "pingleyuan-card-service");
+    }
+
+    private void assertRejectedExteriorLink(String placeId, String target) {
+        assertRejected(root -> {
+            for (JsonNode place : root.path("places")) {
+                if (placeId.equals(place.path("id").asText())) {
+                    ((ObjectNode) place).put("exteriorPhotoPlaceId", target);
+                    return;
                 }
-            }, "exteriorPhotoPlaceId");
-        }
+            }
+            fail("Missing test place " + placeId);
+        }, "exteriorPhotoPlaceId");
     }
 
     @Test

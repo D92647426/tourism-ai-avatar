@@ -255,7 +255,7 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 本部 `campuses[].mapPreview` 含 `campusId/provider/coordinateSystem/bbox/boundary/sourceUrl/dataTime/verifiedAt/license/attribution/purpose`，WGS84校区范围用于预览，地点入口保持 `coordinates:null`。异常目录在启动时被校验拒绝。[控制器](../src/main/java/com/guide/campus/CampusAssistantController.java#L22)、[目录校验](../src/main/java/com/guide/campus/CampusCatalog.java#L78)
 
-`places[].exteriorPhotoPlaceId` 可选，指向同校区另一地点及其已有 `kind=photo` 的照片。例 `{"id":"pingleyuan-library-service-desk","exteriorPhotoPlaceId":"pingleyuan-library"}`。实景响应使用照片所属地点的 `sceneAction.placeIds`，`context.placeId` 继续记录具体的办事与导航目标。[关联校验](../src/main/java/com/guide/campus/CampusCatalog.java#L173)
+`places[].exteriorPhotoPlaceId` 可选，指向同校区另一地点及其已有 `kind=photo` 的照片。例 `{"id":"pingleyuan-library-service-desk","exteriorPhotoPlaceId":"pingleyuan-library"}`。实景响应使用照片所属地点的 `sceneAction.placeIds`，`context.placeId` 继续记录具体的办事与导航目标。模型输出不同场景时，采用本地目录的外观和回答。[关联校验](../src/main/java/com/guide/campus/CampusCatalog.java#L173)、[模型回退](../src/main/java/com/guide/campus/CampusModelOrchestrator.java#L152)
 
 ## API-054b 校园上下文
 
