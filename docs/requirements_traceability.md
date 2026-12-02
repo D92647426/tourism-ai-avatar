@@ -158,7 +158,7 @@ REQ-043（#29）情境编排、REQ-044（#30）观察辅助、REQ-045（#31）�
 | REQ-054 / #52 | 五现行校区、26地点、7事项19变体、8素材，学综楼现行窗口与访客用途来源 | [目录](../src/main/java/com/guide/campus/CampusCatalog.java#L55)、[来源回归](../src/test/java/com/guide/campus/CampusCatalogTest.java#L95) |
 | REQ-055 / #53 | 统一AssistantTurn、离线业务与六模型工具、受控场景、4～6建议、幂等取消和版本提交 | [chat](../src/main/java/com/guide/campus/CampusAssistantService.java#L74)、[模型往返](../src/test/java/com/guide/campus/CampusModelHttpTest.java#L22) |
 | REQ-056 / #54 | 按需设备定位、校时、天气时点、本部范围和地址预览、显式外部地图搜索 | [环境](../src/main/resources/static/js/campus-environment.js#L4)、[天气](../src/main/java/com/guide/campus/CampusWeatherService.java#L57)、[场景](../src/main/resources/static/js/campus-scene.js#L55) |
-| REQ-057 / #55 | 前台饭点/图书馆轻邀约、忙态冷却、馆内静音、馆外清物理确认。教学区离开和校门事件由#61跟进，#55保持open追踪后续 | [陪伴](../src/main/resources/static/js/campus-companion.js#L16)、[馆内外](../src/test/java/com/guide/campus/CampusAssistantTest.java#L258) |
+| REQ-057 / #55、#61 | 前台饭点/图书馆轻邀约、忙态冷却、馆内静音、馆外清物理确认。#61 交付午间离开四教、走到校门附近两条课堂预设及周边餐饮搜索。真实触发等待区域核验 | [陪伴](../src/main/resources/static/js/campus-companion.js#L107)、[模拟入口](../src/main/resources/static/js/campus-environment.js#L188)、[TEST-057C](../tests/frontend/campus-companion-demo.test.js#L17) |
 | REQ-058 / #56 | 燕小北二维人物舞台、实景、侧边陪伴、图片版本隔离，来源保留许可状态 | [页面](../src/main/resources/static/campus.html#L1)、[素材](../src/main/resources/static/media/campus/SOURCES.md#L1)、[前端测试](../tests/frontend/campus-page.test.js#L1) |
 | REQ-059 / #57 | 午间与到馆模拟、持续标识、30秒停留加速、退出清除并重新定位 | [模拟](../src/main/resources/static/js/campus-environment.js#L180)、[退出回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L345) |
 

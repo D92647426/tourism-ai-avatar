@@ -191,11 +191,22 @@
                 evidence.addEventListener('click', function () { document.getElementById('weatherDetails').open = true; });
                 content.appendChild(evidence);
             } else if (action.type === 'SHOW_DINING') {
+                var diningCampus = catalog.campuses.find(function (item) { return item.id === (turn.context || {}).campusId; });
+                if (diningCampus) {
+                    var search = new URL('https://uri.amap.com/search?city=北京&view=map&src=bjut-campus-demo');
+                    search.searchParams.set('keyword', '北京工业大学 ' + diningCampus.name + ' ' + diningCampus.address + ' 周边餐饮');
+                    var diningActions = element('div', null, 'scene-actions');
+                    diningActions.appendChild(link('在高德搜索校园周边餐饮', search.href));
+                    content.appendChild(diningActions);
+                }
                 var list = element('div', null, 'place-list');
                 places.forEach(function (item) {
                     var card = element('article', null, 'place-item'); card.appendChild(element('h2', item.name));
                     var asset = photoFor(item); if (asset) card.appendChild(photo(asset, own, false));
                     card.appendChild(element('p', item.summary)); card.appendChild(element('p', item.address, 'scene-meta'));
+                    var evidence = element('p', '资料核验 ' + item.verifiedAt + ' · ', 'scene-meta');
+                    evidence.appendChild(link('学校资料', item.sourceUrl));
+                    card.appendChild(evidence);
                     var button = element('button', '看看' + item.name); button.type = 'button'; button.addEventListener('click', function () { options.onChoice('看看' + item.name); }); card.appendChild(button); list.appendChild(card);
                 });
                 content.appendChild(list); content.appendChild(element('p', '营业时段、价格和当前供应待核实。评分资料待补充。', 'scene-meta'));
