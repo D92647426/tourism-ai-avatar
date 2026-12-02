@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,23 +20,34 @@ import org.springframework.web.server.ResponseStatusException;
 public class CampusAssistantService {
     private static final String ATTRIBUTE = CampusAssistantService.class.getName();
     private final ObjectMapper mapper = new ObjectMapper();
-    private final CampusLocalAnswers local;
-    private final CampusRequestValidation validation;
-    private final CampusModelOrchestrator model;
+    private final Supplier<CampusCatalog> catalogs;
+    private final AiCompletionClient client;
+    private final CampusWeatherService weather;
+    private final long deadlineMillis;
 
     @org.springframework.beans.factory.annotation.Autowired
+    public CampusAssistantService(CampusCatalogStore store, AiCompletionClient client, CampusWeatherService weather) {
+        this(store::current, client, weather, CampusModelOrchestrator.DEADLINE_MILLIS);
+    }
+
     public CampusAssistantService(CampusCatalog catalog, AiCompletionClient client, CampusWeatherService weather) {
-        this(catalog, client, weather, CampusModelOrchestrator.DEADLINE_MILLIS);
+        this(() -> catalog, client, weather, CampusModelOrchestrator.DEADLINE_MILLIS);
     }
 
     CampusAssistantService(CampusCatalog catalog, AiCompletionClient client, CampusWeatherService weather, long deadlineMillis) {
-        this.local = new CampusLocalAnswers(catalog);
-        this.validation = new CampusRequestValidation(catalog);
-        this.model = new CampusModelOrchestrator(client, catalog, weather, deadlineMillis);
+        this(() -> catalog, client, weather, deadlineMillis);
+    }
+
+    private CampusAssistantService(Supplier<CampusCatalog> catalogs, AiCompletionClient client,
+                                   CampusWeatherService weather, long deadlineMillis) {
+        this.catalogs = catalogs;
+        this.client = client;
+        this.weather = weather;
+        this.deadlineMillis = deadlineMillis;
     }
 
     public ObjectNode current(HttpSession session) {
-        synchronized (session) { return snapshot(state(session)); }
+        synchronized (session) { return snapshot(state(session), catalogs.get()); }
     }
 
     /** Start a new conversation, making every outstanding old completion ineligible to commit. */
@@ -43,13 +55,13 @@ public class CampusAssistantService {
         synchronized (session) {
             State next = new State();
             session.setAttribute(ATTRIBUTE, next);
-            return snapshot(next);
+            return snapshot(next, catalogs.get());
         }
     }
 
     /** Cancellation is a tombstone, including when it arrives before chat. It never rolls back a committed turn. */
     public ObjectNode cancel(HttpSession session, ObjectNode request) {
-        String requestId = validation.identifier(request, "requestId");
+        String requestId = CampusRequestValidation.identifier(request, "requestId");
         synchronized (session) {
             State state = state(session);
             ownConversation(state, request);
@@ -65,13 +77,15 @@ public class CampusAssistantService {
                     state.revision++;
                 } else if (state.active == null) state.revision++;
             }
-            ObjectNode result = snapshot(state);
+            ObjectNode result = snapshot(state, catalogs.get());
             result.put("canceled", attempt.canceled);
             return result;
         }
     }
 
     public ObjectNode chat(HttpSession session, ObjectNode request) {
+        CampusCatalog catalog = catalogs.get();
+        CampusRequestValidation validation = new CampusRequestValidation(catalog);
         ObjectNode input = validation.chat(request);
         String requestId = input.path("requestId").asText();
         State state;
@@ -88,6 +102,8 @@ public class CampusAssistantService {
                 if (previous.result != null) return previous.result.deepCopy();
                 throw conflict("REQUEST_IN_PROGRESS");
             }
+            validation.requireCurrentCatalog(input);
+            validation.requireKnownReferences(input);
             if (state.revision != input.path("contextRevision").asLong()) throw conflict("STALE_CONTEXT");
             if (state.active != null) throw conflict("REQUEST_IN_PROGRESS");
             attempt = new Attempt(input.toString());
@@ -98,7 +114,10 @@ public class CampusAssistantService {
         }
         ObjectNode turn;
         try {
+            validation.refreshReferences(context);
             validation.mergeContext(input, context);
+            CampusLocalAnswers local = new CampusLocalAnswers(catalog);
+            CampusModelOrchestrator model = new CampusModelOrchestrator(client, catalog, weather, deadlineMillis);
             turn = local.answer(input, context);
             JsonNode localAction = turn.path("sceneAction").deepCopy();
             turn = model.answer(turn, context, history, input.path("message").asText(), () -> {
@@ -122,7 +141,7 @@ public class CampusAssistantService {
             turn.put("conversationId", state.id);
             turn.put("turnId", UUID.randomUUID().toString());
             turn.put("contextRevision", state.revision);
-            turn.set("context", snapshot(state));
+            turn.set("context", snapshot(state, catalog));
             state.history.addObject().put("role", "user").put("content", input.path("message").asText());
             state.history.addObject().put("role", "assistant").put("content", turn.path("reply").asText());
             while (state.history.size() > 12) state.history.remove(0);
@@ -133,7 +152,7 @@ public class CampusAssistantService {
     }
 
     private void ownConversation(State state, ObjectNode request) {
-        if (!state.id.equals(validation.identifier(request, "conversationId"))) throw conflict("CONVERSATION_CHANGED");
+        if (!state.id.equals(CampusRequestValidation.identifier(request, "conversationId"))) throw conflict("CONVERSATION_CHANGED");
     }
 
     static ResponseStatusException conflict(String code) {
@@ -146,10 +165,12 @@ public class CampusAssistantService {
         return state;
     }
 
-    private ObjectNode snapshot(State state) {
+    private ObjectNode snapshot(State state, CampusCatalog catalog) {
         ObjectNode result = state.context.deepCopy();
+        new CampusRequestValidation(catalog).refreshReferences(result);
         result.put("conversationId", state.id);
         result.put("contextRevision", state.revision);
+        result.put("catalogRevision", catalog.revision());
         result.put("serverTime", Instant.now().toString());
         result.put("timezone", "Asia/Shanghai");
         return result;

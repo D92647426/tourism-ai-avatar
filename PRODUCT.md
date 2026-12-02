@@ -17,13 +17,13 @@
 
 ## 当前实现
 
-校园入口为 `/campus.html`，独立目录和六个校园API已接入统一轮次。空Key运行补卡找路、图书馆用途与实景、午间主动邀约三个闭环。模型配置默认 `deepseek-flash`，受控工具调用通过真实HTTP替身验证，真实Key联网另验。[运行手册](docs/campus_demo_runbook.md#L1)、[接口契约](docs/api_reference.md#L252)
+根路径打开校园助手，独立目录和六个校园API接入统一轮次。空Key运行补卡找路、图书馆用途与实景、午间主动邀约三个闭环。模型配置默认 `deepseek-flash`，受控工具调用通过真实HTTP替身验证，真实Key联网另验。[运行手册](docs/campus_demo_runbook.md#L1)、[接口契约](docs/api_reference.md#L252)
 
 五个现行校区、26个地点、7个事项共19个变体和8项素材已纳入目录。补卡使用2026年10月迁址后的学综楼四层窗口。图书馆访客规则带入馆须知，馆内确认进入安静环境，明确离馆清除旧物理确认并保留对话主题与目的地。[目录实现](src/main/java/com/guide/campus/CampusCatalog.java#L55)、[到馆与离馆语义](src/main/java/com/guide/campus/CampusLocalAnswers.java#L191)
 
 主动陪伴目前覆盖饭点到餐厅及图书馆用途。教学区离开、校门事件按后续议题扩展，真实餐饮评分、入口坐标、路网与更多跨校区资料分别核验。课堂情境显示模拟时间与位置，加速30秒停留，退出后清除模拟证据并重新请求设备位置。[已批准实施计划](docs/superpowers/plans/2026-11-09-campus-demo.md#L1)
 
-旧 `/index.html`、景区知识、管理员数据与Haru仍保留原有模块。校园资料从独立打包目录读取，现有管理端主要维护景区与公开语音设置。[原主题设计记录](docs/superpowers/specs/2026-11-05-theme-guide-design.md#L1)、[语音设计](docs/local_voice_design.md#L1)
+校园资料在 `/admin.html` 发布，问答、地点展示及重启使用同一有效目录。历史景区的知识、Haru 和管理功能分别从 `/scenic` 与 `/scenic-admin.html` 进入。[校园资料维护](docs/campus_catalog_admin.md#L1)
 
 ## 平台与技术
 

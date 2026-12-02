@@ -94,7 +94,7 @@ node --test tests/frontend/*.test.js
 
 浏览器端建议手工验证（未自动化）：
 
-1. 游客登录后访问 `/admin.html`，应提示无权限，可点“切换账号登录”真正退出并回到管理员登录层；
+1. 游客登录后访问 `/scenic-admin.html`，应提示无权限，可点“切换账号登录”真正退出并回到管理员登录层。
 2. 管理员登录后可读写管理后台，退出后刷新应回到登录入口；
 3. 页面 30 分钟无操作后会话过期，管理页应重新要求登录且不产生重定向循环。
 
@@ -355,3 +355,9 @@ REQ-063的3项[设计资产回归](../tests/test_avatar_design_assets.py#L13)使
 完整前端386项通过，其中人物正常入口27项及真实RuiC-2D schema 1项覆盖本轮动作。执行 `node --test tests/frontend/*.test.js`，检查关键词及否定、结构化场景、普通追问、12套换装、预览到期、新请求取消预览、取消及新对话、延迟加载并发换装、失败重试、侧脸播报、隐藏、销毁及减少动态效果。[入口回归](../tests/frontend/campus-avatar.test.js#L282)、[实际运行库](../tests/frontend/campus-avatar-assets.test.js#L11)。
 
 `python -X utf8 -m unittest discover -s tests -p test_avatar_action_assets.py`的3项检查12张RGBA原图、168份摘要、LF元数据、侧脸绑定与完整提示词，已加入CI。HTTP冒烟读取全部姿态文件核对打包后的SHA-256。[资产测试](../tests/test_avatar_action_assets.py#L11)、[部署核对](../scripts/smoke_teacher_project.py#L262)。实际桌面、手机尺寸、全身位移矩阵、0项衣橱axe违规及剩余设备验收见[运行记录](avatar_actions.md#L35)。
+
+## TEST-067 校园默认入口与资料后台
+
+执行 `mvn -Dtest=SecurityIntegrationTest,CampusCatalogStoreTest test` 和 `node --test tests/frontend/campus-admin.test.js tests/frontend/campus-catalog-refresh.test.js`。检查匿名、游客、写入 CSRF、导入识别、引用校验、并行版本冲突、发布失败保留、重启及旧会话重放。失败先查权限或请求版本，再核对当前目录及写盘结果。[管理链路](../src/test/java/com/guide/security/SecurityIntegrationTest.java#L126)、[文件回归](../src/test/java/com/guide/campus/CampusCatalogStoreTest.java#L25)、[刷新回归](../tests/frontend/campus-catalog-refresh.test.js#L14)
+
+独立 JAR 验证根路径与两个后台、旧景区组态、发布后重启及问答。浏览器实测发布图书馆简介后，原游客页保留问题并刷新读取新资料，390px 视口可编辑。验收后已恢复演示目录。[HTTP 验收](../scripts/smoke_teacher_project.py#L499)、[界面截图](screenshots/issue-62-campus-admin.png)

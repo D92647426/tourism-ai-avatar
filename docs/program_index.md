@@ -16,7 +16,7 @@
 | 单时刻/日志副本、上海七日窗口、真实计数与情绪规则 | [AnalyticsService.java:L1](../src/main/java/com/guide/service/AnalyticsService.java#L1) |
 | 仪表盘/报告契约 | [DashboardData.java:L1](../src/main/java/com/guide/model/DashboardData.java#L1)、[SentimentReport.java:L1](../src/main/java/com/guide/model/SentimentReport.java#L1) |
 | 数字格式、0/null区分、旧口径隔离 | [admin-stats.js:L1](../src/main/resources/static/js/admin-stats.js#L1) |
-| 页面刷新/图表空态/失败状态与报告快照 | [admin.js:L1](../src/main/resources/static/js/admin.js#L1)、[admin.html:L1](../src/main/resources/static/admin.html#L1) |
+| 页面刷新/图表空态/失败状态与报告快照 | [admin.js:L1](../src/main/resources/static/js/admin.js#L1)、[景区后台](../src/main/resources/static/scenic-admin.html#L1) |
 
 | 功能 | 位置 |
 |---|---|
@@ -42,7 +42,7 @@
 | 前端会话/CSRF/退出封装 | [security.js:L131](../src/main/resources/static/js/security.js#L131) |
 | 游客登录页 | [login.html:L1](../src/main/resources/static/login.html#L1) |
 | 游客登录脚本 | [login.js:L1](../src/main/resources/static/js/login.js#L1) |
-| 管理页（登录/无权限覆盖层） | [admin.html:L13](../src/main/resources/static/admin.html#L13) |
+| 历史景区后台登录与权限提示 | [scenic-admin.html](../src/main/resources/static/scenic-admin.html#L13) |
 | 管理页脚本（身份校验、CSRF、退出、重载 tab） | [admin.js:L150](../src/main/resources/static/js/admin.js#L150) |
 | Live2D | [live2d-helper.js:L1](../src/main/resources/static/js/live2d-helper.js#L1) |
 | Android | [MainActivity.kt:L1](../android/app/src/main/java/com/guide/lingshan/MainActivity.kt#L1) |
@@ -142,7 +142,9 @@
 
 | 类、函数或资源 | 职责与修改入口 | 跳转 |
 |---|---|---|
-| CampusCatalog.snapshot/place/campus/task/searchPlaces | 打包目录、防御性拷贝、校区别名和稳定ID查询 | [snapshot](../src/main/java/com/guide/campus/CampusCatalog.java#L55)、[searchPlaces](../src/main/java/com/guide/campus/CampusCatalog.java#L274) |
+| CampusCatalog.snapshot/place/campus/task/searchPlaces | 不可变目录快照、校区别名和编号查询 | [snapshot](../src/main/java/com/guide/campus/CampusCatalog.java#L73)、[searchPlaces](../src/main/java/com/guide/campus/CampusCatalog.java#L296) |
+| CampusCatalogStore.replace / CampusCatalogAdminController | 发布文件优先、版本冲突检查、目录校验、原子落盘 | [目录发布](../src/main/java/com/guide/campus/CampusCatalogStore.java#L72)、[管理端点](../src/main/java/com/guide/campus/CampusCatalogAdminController.java#L25) |
+| PageEntryController / campus-admin.js | 校园首页、历史景区入口、后台编辑和发布 | [页面路由](../src/main/java/com/guide/controller/PageEntryController.java#L9)、[后台保存](../src/main/resources/static/js/campus-admin.js#L127) |
 | CampusAssistantController | 五个目录/上下文/聊天/新对话/取消端点及400/409适配 | [controller](../src/main/java/com/guide/campus/CampusAssistantController.java#L14) |
 | CampusAssistantService.current/start/cancel/chat | Cookie会话、revision、32请求幂等、锁外调用及原子提交 | [current](../src/main/java/com/guide/campus/CampusAssistantService.java#L37)、[start](../src/main/java/com/guide/campus/CampusAssistantService.java#L42)、[cancel](../src/main/java/com/guide/campus/CampusAssistantService.java#L51)、[chat](../src/main/java/com/guide/campus/CampusAssistantService.java#L74) |
 | CampusRequestValidation.chat/mergeContext | 类型与目录ID白名单，模拟退出、显式位置null和有限环境快照 | [chat](../src/main/java/com/guide/campus/CampusRequestValidation.java#L22)、[mergeContext](../src/main/java/com/guide/campus/CampusRequestValidation.java#L51) |

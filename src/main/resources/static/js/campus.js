@@ -4,7 +4,8 @@
     var byId = function (id) { return document.getElementById(id); };
     var context = null, catalog = null, scene = null, environment = null, voice = null, locationLab = null;
     var active = null, failed = null, barrier = null, generation = 0, serial = 0, ready = false, disposed = false;
-    var contextReadSequence = 0;
+    var contextReadSequence = 0, catalogRevision = null, catalogOutdated = false;
+    var catalogDraftKey = 'campus.catalog.refresh-draft';
     var draftRevision = 0, lastSpeech = '嗨，我是燕小北。今天在校园里，想做些什么？';
     var welcomeTimer = null;
     var actions = null;
@@ -22,6 +23,14 @@
             throw error;
         }
         return response.json();
+    }
+    async function readCatalog() {
+        var response = await AuthGuard.apiFetch('/api/campus/catalog',{cache:'no-store'});
+        if (!response.ok) throw new Error('catalog-unavailable');
+        return {catalog:await response.json(),revision:response.headers && response.headers.get('X-Campus-Catalog-Revision')};
+    }
+    function catalogMatches(version, snapshot) {
+        return !version || !snapshot || !snapshot.catalogRevision || version === snapshot.catalogRevision;
     }
     function requestBusy() { return !!active || !!barrier || !ready || disposed; }
     function update() {
@@ -87,7 +96,7 @@
     function payload(message,origin) {
         var campusId = environment.campusId() || null, destination = scene.place(context.placeId);
         return {requestId:'campus-' + nonce + '-' + (++serial),conversationId:context.conversationId,
-            contextRevision:context.contextRevision,message:message,campusId:campusId,
+            contextRevision:context.contextRevision,catalogRevision:catalogRevision || undefined,message:message,campusId:campusId,
             placeId:destination && destination.campusId === campusId ? destination.id : null,audience:context.audience || 'student',origin:origin || 'user',context:environment.snapshot()};
     }
     /** A retry retains the frozen payload; explicit cancellation alone creates a new attempt. */
@@ -112,6 +121,13 @@
             if (!byId('campusInput').value && draftRevision === attempt.draftRevision) byId('campusInput').value = attempt.message;
             byId('requestStatus').textContent = error.status === 409 ? '这条消息的状态正在同步，请稍后重试。' : '暂时没有收到回答。消息已保留，可以重试。';
             voice.activity('idle');
+            if (error.code === 'CATALOG_CHANGED') {
+                ready = false; catalogOutdated = true; failed = null;
+                byId('reloadContext').hidden = true;
+                byId('reloadCatalog').hidden = false;
+                byId('requestStatus').textContent = '校园资料已更新。刷新后可以继续编辑当前消息。';
+                return;
+            }
             if (error.status === 409 && error.code !== 'REQUEST_IN_PROGRESS') {
                 ready = false; attempt.payload = null;
                 var read = beginContextRead();
@@ -180,10 +196,19 @@
     async function initialize() {
         var read = beginContextRead(), own = generation;
         try {
-            var data = await Promise.all([api('/api/campus/catalog'),api('/api/campus/context')]);
+            var data = await Promise.all([readCatalog(),api('/api/campus/context')]);
             if (!ownsContextRead(read)) return;
+            if (!catalogMatches(data[0].revision,data[1])) {
+                data = await Promise.all([readCatalog(),api('/api/campus/context')]);
+                if (!ownsContextRead(read)) return;
+                if (!catalogMatches(data[0].revision,data[1])) throw new Error('catalog-changing');
+            }
             checkReadSnapshot(read,data[1]);
-            catalog = data[0]; scene = CampusScene.create({catalog:catalog,onChoice:function (message) {
+            catalog = data[0].catalog;
+            catalogRevision = data[0].revision;
+            byId('demoDining').disabled = !catalog.places.some(function (place) { return place.id === 'pingleyuan-north-dining'; });
+            byId('demoLibrary').disabled = !catalog.places.some(function (place) { return place.id === 'pingleyuan-library'; });
+            scene = CampusScene.create({catalog:catalog,onChoice:function (message) {
                 if (byId('campusInput').value.trim()) { byId('requestStatus').textContent = '输入框里还有草稿，可以先发送或修改。'; byId('campusInput').focus(); return; } submit(message,'choice');
             },getEnvironment:function () { return environment ? environment.snapshot() : {}; }});
             voice = CampusVoice.create({get:api,avatar:avatar,onActivity:function () { if (environment) environment.update(); },isRequestBusy:requestBusy,
@@ -212,7 +237,7 @@
         run(failed);
     });
     byId('reloadContext').addEventListener('click',async function () {
-        if (barrier || active) return;
+        if (barrier || active || catalogOutdated) return;
         if (!catalog || !environment) { initialize(); return; }
         if (failed && failed.payloadToCancel) { await cancel(); return; }
         var read = beginContextRead();
@@ -223,6 +248,22 @@
             byId('reloadContext').hidden = true; byId('requestStatus').textContent = ''; update();
         } catch (_) { if (ownsContextRead(read)) byId('requestStatus').textContent = '暂未连接，请稍后再试。'; }
     });
+    byId('reloadCatalog').addEventListener('click',function () {
+        var draft = byId('campusInput').value;
+        try { window.sessionStorage.setItem(catalogDraftKey,draft); }
+        catch (_) {
+            if (draft) {
+                byId('requestStatus').textContent = '请复制当前输入，再刷新页面加载校园资料。';
+                return;
+            }
+        }
+        window.location.reload();
+    });
+    try {
+        var restoredDraft = window.sessionStorage.getItem(catalogDraftKey);
+        window.sessionStorage.removeItem(catalogDraftKey);
+        if (restoredDraft && restoredDraft.length <= 2000) byId('campusInput').value = restoredDraft;
+    } catch (_) {}
     document.addEventListener('visibilitychange',function () {
         if (document.hidden) contextReadSequence++;
         else if (!disposed && (!catalog || !environment)) initialize();

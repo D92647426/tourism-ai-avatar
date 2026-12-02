@@ -4,13 +4,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,9 +25,9 @@ import java.util.Set;
  * Campus demo Task 1. Loads the verified facts described in docs/bjut_campus_research.md.
  * Query results are detached copies, so callers cannot change shared catalog data.
  */
-@Component
-public class CampusCatalog {
+public final class CampusCatalog {
     private final ObjectNode catalog;
+    private final String revision;
     private final Map<String, ObjectNode> campuses = new LinkedHashMap<>();
     private final Map<String, ObjectNode> places = new LinkedHashMap<>();
     private final Map<String, ObjectNode> tasks = new LinkedHashMap<>();
@@ -36,6 +38,23 @@ public class CampusCatalog {
     }
 
     CampusCatalog(InputStream input) {
+        this(readPackaged(input));
+    }
+
+    /** Validate an editable catalog and keep a detached, immutable version for all readers. */
+    CampusCatalog(ObjectNode source) {
+        catalog = source.deepCopy();
+        validateAndIndex();
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(catalog.toString().getBytes(StandardCharsets.UTF_8));
+            revision = Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("Cannot identify campus catalog revision", exception);
+        }
+    }
+
+    private static ObjectNode readPackaged(InputStream input) {
         if (input == null) {
             throw new IllegalStateException("Campus catalog resource is missing");
         }
@@ -44,8 +63,7 @@ public class CampusCatalog {
             if (!(root instanceof ObjectNode)) {
                 throw new IllegalArgumentException("Campus catalog must be an object");
             }
-            catalog = (ObjectNode) root;
-            validateAndIndex();
+            return (ObjectNode) root;
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot read campus catalog", exception);
         }
@@ -55,6 +73,9 @@ public class CampusCatalog {
     public ObjectNode snapshot() {
         return catalog.deepCopy();
     }
+
+    /** Stable across restarts, and independent of formatting in the input file. */
+    String revision() { return revision; }
 
     /** Returns a detached campus record, or null for an unknown ID. */
     public ObjectNode campus(String id) {
@@ -79,6 +100,7 @@ public class CampusCatalog {
         requireText(catalog, "version");
         Set<String> ids = new HashSet<>();
         index("campuses", campuses, ids);
+        if (campuses.isEmpty()) throw new IllegalArgumentException("Campus catalog must contain a campus");
         index("places", places, ids);
         index("tasks", tasks, ids);
         Map<String, ObjectNode> assets = new LinkedHashMap<>();

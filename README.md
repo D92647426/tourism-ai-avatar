@@ -1,14 +1,14 @@
 # 燕小北校园助手 · 三人课设
 
-当前课程原型面向北工大新生与来校访客，校园入口为 [燕小北校园助手](http://localhost:8080/campus.html)。从“卡丢了”“去图书馆”“午饭吃什么”连续对话进入办事、实景和地点预览。[三段演示与运行手册](docs/campus_demo_runbook.md#L1)
+当前课程原型面向北工大新生与来校访客，根路径打开 [燕小北校园助手](http://localhost:8080/)。从“卡丢了”“去图书馆”“午饭吃什么”连续对话进入办事、实景和地点预览。[三段演示与运行手册](docs/campus_demo_runbook.md#L1)
 
-校园模块使用独立的打包目录和 `/api/campus/*`。五个现行校区、26个地点、7个事项共19个变体、8项素材已有来源记录。本部重点地点和通州已核实服务可查询，其他校区先展示校区资料。学校已有同名助手，本项目标记课程原型。[产品范围](PRODUCT.md#L1)、[事实与来源](docs/bjut_campus_research.md#L1)
+校园模块使用自己的资料目录和 `/api/campus/*`。打包目录的五个校区、26个地点、7个事项共19个变体及8项素材已有来源记录。本部重点地点和通州已核实服务可查询，其他校区先展示校区资料。学校已有同名助手，本项目标记课程原型。[产品范围](PRODUCT.md#L1)、[事实与来源](docs/bjut_campus_research.md#L1)
 
 ## 技术结构
 
 - Spring Boot 2.7.18，Maven，源码目标 Java 8，团队推荐 JDK 17。
 - 校园页使用原生 HTML/CSS/JS 和二维燕小北素材，人物、对话、场景持续联动。
-- 校园 JSON 目录打包进 JAR。旧景区数据、`/index.html` 与管理端继续独立运行。
+- 校园默认目录打包进 JAR，后台发布的校园目录也可独立落盘。历史景区数据使用自己的页面和文件。
 - Android 保留 Kotlin、WebView 和原生语音桥接源码，后续单独构建和真机验收。
 
 ## 第一次加入
@@ -28,7 +28,7 @@ mvn clean package
 java -jar target/ai-guide-1.0.0.jar
 ```
 
-打开 [校园页](http://localhost:8080/campus.html)。旧版入口为 [景区页](http://localhost:8080/index.html)、[登录页](http://localhost:8080/login.html)和[管理页](http://localhost:8080/admin.html)。IDEA 可打开 `pom.xml` 后运行 `com.guide.GuideApplication`。
+打开 [校园首页](http://localhost:8080/) 或 [校园资料管理](http://localhost:8080/admin.html)。老师版功能见 [历史景区示例](http://localhost:8080/scenic) 和 [历史景区后台](http://localhost:8080/scenic-admin.html)。在 IDEA 中也可打开 `pom.xml` 并运行 `com.guide.GuideApplication`。
 
 默认空 Key 可运行三个本地业务闭环。需要模型增强时，在启动终端设置自己的凭据，Spring Boot 读取环境变量。普通 `.env` 文件需自行加载。
 
@@ -42,7 +42,7 @@ Key 只放启动环境。本机已验证 JDK 19、绝对 Maven 路径和离线 n
 
 ## 管理员入口与本地管理员账号
 
-旧管理端需要 ADMIN 身份，同时设置 `APP_ADMIN_USERNAME` 和至少8位的 `APP_ADMIN_PASSWORD` 才初始化管理员。已有管理员保留密码，已有游客用户名冲突会导致明确启动失败。会话默认30分钟过期。凭据、用户数据和本机日志按仓库规则排除。[权限实现](src/main/java/com/guide/config/SecurityConfig.java#L36)、[账户初始化](src/main/java/com/guide/service/UserService.java#L59)
+校园和景区后台共用 ADMIN 身份。同时设置 `APP_ADMIN_USERNAME` 和至少8位的 `APP_ADMIN_PASSWORD` 才初始化管理员。已有管理员保留密码，已有游客用户名冲突会导致明确启动失败。会话默认30分钟过期。[校园维护步骤](docs/campus_catalog_admin.md#L1)、[账户初始化](src/main/java/com/guide/service/UserService.java#L59)
 
 ## 验证
 

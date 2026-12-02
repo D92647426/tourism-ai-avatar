@@ -13,6 +13,8 @@ data/users.json
 data/users.json.bak*
 data/users.json.tmp*
 data/interactions.json
+data/campus-catalog.json
+data/.campus-catalog-*.tmp
 *.log
 logs/
 

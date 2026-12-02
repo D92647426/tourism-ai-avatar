@@ -2,6 +2,7 @@ package com.guide.security;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -92,6 +96,7 @@ class SecurityIntegrationTest {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("data.users-file", () -> DATA_DIR.resolve("users.json").toString());
         registry.add("data.knowledge-file", () -> DATA_DIR.resolve("knowledge.json").toString());
+        registry.add("data.campus-catalog-file", () -> DATA_DIR.resolve("campus-catalog.json").toString());
         registry.add("data.config-file", () -> DATA_DIR.resolve("config.json").toString());
         registry.add("data.interactions-file", () -> DATA_DIR.resolve("interactions.json").toString());
         registry.add("ai.api-key", () -> "");
@@ -116,6 +121,70 @@ class SecurityIntegrationTest {
                 }
             });
         }
+    }
+
+    @Test void campusAndScenicEntryPointsUseDistinctPages() throws Exception {
+        mockMvc.perform(get("/")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/campus.html"));
+        mockMvc.perform(get("/scenic")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/index.html"));
+        mockMvc.perform(get("/admin.html")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/js/campus-admin.js")));
+        mockMvc.perform(get("/scenic-admin.html")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/js/admin.js")));
+    }
+
+    @Test void campusPublishingSharesOneDirectoryWithPublicReadsAndChat() throws Exception {
+        String endpoint = "/api/admin/campus/catalog";
+        mockMvc.perform(get(endpoint)).andExpect(status().isUnauthorized());
+        MockHttpSession visitor = register("campus-qa-" + UUID.randomUUID().toString().substring(0,6), "local-test-user");
+        mockMvc.perform(get(endpoint).session(visitor)).andExpect(status().isForbidden());
+        mockMvc.perform(csrf(visitor).apply(put(endpoint).session(visitor).contentType(MediaType.APPLICATION_JSON).content("{}")))
+                .andExpect(status().isForbidden());
+
+        MockHttpSession admin = login(ADMIN_USERNAME, ADMIN_PASSWORD);
+        ObjectNode base = (ObjectNode) readBody(mockMvc.perform(get(endpoint).session(admin)).andExpect(status().isOk()).andReturn());
+        String first = base.path("revision").asText();
+        String scenic = mockMvc.perform(get("/api/admin/knowledge").session(admin)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        ObjectNode candidate = base.deepCopy();
+        ObjectNode library = (ObjectNode) candidate.path("catalog").path("places").get(0);
+        library.withArray("aliases").add("目录验收服务点");
+        library.put("summary", "网站已加载管理员发布的校园资料。");
+        candidate.remove("source");
+        mockMvc.perform(put(endpoint).session(admin).contentType(MediaType.APPLICATION_JSON).content(candidate.toString()))
+                .andExpect(status().isForbidden());
+
+        Csrf adminToken = csrf(admin);
+        ObjectNode legacy = objectMapper.createObjectNode().put("revision", first);
+        legacy.set("catalog", objectMapper.readTree(scenic));
+        mockMvc.perform(adminToken.apply(put(endpoint).session(admin).contentType(MediaType.APPLICATION_JSON).content(legacy.toString())))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("LEGACY_SCENIC_CATALOG"));
+        String published = readBody(mockMvc.perform(adminToken.apply(put(endpoint).session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(candidate.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("saved")).andReturn()).path("revision").asText();
+
+        assertNotEquals(first, published);
+        mockMvc.perform(get("/api/campus/catalog")).andExpect(status().isOk())
+                .andExpect(header().string("X-Campus-Catalog-Revision", published))
+                .andExpect(jsonPath("$.places[0].summary").value("网站已加载管理员发布的校园资料。"));
+        mockMvc.perform(adminToken.apply(put(endpoint).session(admin).contentType(MediaType.APPLICATION_JSON).content(candidate.toString())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CAMPUS_CATALOG_CONFLICT"));
+        assertEquals(scenic, mockMvc.perform(get("/api/admin/knowledge").session(admin)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+
+        ObjectNode request = (ObjectNode) readBody(mockMvc.perform(get("/api/campus/context").session(visitor))
+                .andExpect(status().isOk()).andReturn());
+        request.put("requestId", "published-directory").put("message", "平乐园目录验收服务点");
+        Csrf visitorToken = csrf(visitor);
+        mockMvc.perform(visitorToken.apply(post("/api/campus/chat").session(visitor).contentType(MediaType.APPLICATION_JSON)
+                        .content(request.deepCopy().put("catalogRevision", first).toString())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CATALOG_CHANGED"));
+        mockMvc.perform(visitorToken.apply(post("/api/campus/chat").session(visitor).contentType(MediaType.APPLICATION_JSON)
+                        .content(request.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reply", containsString("管理员发布的校园资料")));
+    }
+
+    private JsonNode readBody(MvcResult result) throws IOException {
+        return objectMapper.readTree(result.getResponse().getContentAsByteArray());
     }
 
     /** 一次 CSRF 取值结果：请求头 token 与需要回传的 Cookie。 */
@@ -450,7 +519,7 @@ class SecurityIntegrationTest {
 
     @Test
     void publicPagesAndSpotsRemainAnonymousAccessible() throws Exception {
-        mockMvc.perform(get("/")).andExpect(status().isOk());
+        mockMvc.perform(get("/campus.html")).andExpect(status().isOk());
         mockMvc.perform(get("/api/spots")).andExpect(status().isOk());
         mockMvc.perform(get("/api/auth/csrf")).andExpect(status().isOk());
     }

@@ -117,7 +117,7 @@ GET /api/admin/reports/sentiment 返回trend、positiveQuestionRate、sentimentS
 2026-10-19 的基线状态是“没有管理员账号、管理接口无认证、`/admin.html` 可直接打开、未认证 dashboard 返回 200”。GitHub #5 / REQ-030 已修复该状态，基线记录保留为历史：
 
 - 后台 API 的保护由 [SecurityConfig.java:L137-L138](../src/main/java/com/guide/config/SecurityConfig.java#L137-L138) 的 `authorizeRequests` 强制执行；
-- 管理页进入时通过 [admin.js:L150](../src/main/resources/static/js/admin.js#L150) 调 `/api/auth/me` 校验身份，未登录显示管理员登录入口（[admin.html:L13](../src/main/resources/static/admin.html#L13)），游客显示无权限并可真正切换账号；
+- 景区后台进入时通过 [admin.js:L150](../src/main/resources/static/js/admin.js#L150) 调 `/api/auth/me` 校验身份，未登录显示 [管理员登录入口](../src/main/resources/static/scenic-admin.html#L13)，游客可切换账号。
 - 管理员由启动环境变量 `APP_ADMIN_USERNAME`/`APP_ADMIN_PASSWORD` 初始化，默认不创建，见 [config_reference.md](./config_reference.md)。
 
 ## API-039 会话聊天
@@ -251,13 +251,21 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 ## API-054a 校园目录
 
-`GET /api/campus/catalog`，公开读取，服务函数 `CampusAssistantController.catalog → CampusCatalog.snapshot`，无请求参数。响应为 `version/campuses/places/tasks/assets` 对象，当前5校区、26地点、7事项19变体、8素材。示例 `{"version":"2026-11-09","campuses":[{"id":"pingleyuan","name":"校本部（平乐园）"}],"places":[],"tasks":[],"assets":[]}` 仅展示结构，数组内容以实际目录为准。地点含 `coordinateStatus/coordinates/assetIds/sourceUrl/verifiedAt`，事项变体补充来源为可选 `sourceRefs=[{title,url}]`。
+`GET /api/campus/catalog`，公开读取，服务函数 `CampusAssistantController.catalog → CampusCatalogStore.current`，无请求参数。响应为 `version/campuses/places/tasks/assets` 对象，默认打包目录含5校区、26地点、7事项19变体、8素材。响应头 `X-Campus-Catalog-Revision` 标识有效目录。地点含 `coordinateStatus/coordinates/assetIds/sourceUrl/verifiedAt`，事项变体补充来源为可选 `sourceRefs=[{title,url}]`。
 
-本部 `campuses[].mapPreview` 含 `campusId/provider/coordinateSystem/bbox/boundary/sourceUrl/dataTime/verifiedAt/license/attribution/purpose`，WGS84校区范围用于预览，地点入口保持 `coordinates:null`。异常目录在启动时被校验拒绝。[控制器](../src/main/java/com/guide/campus/CampusAssistantController.java#L22)、[目录校验](../src/main/java/com/guide/campus/CampusCatalog.java#L78)
+本部 `campuses[].mapPreview` 含 `campusId/provider/coordinateSystem/bbox/boundary/sourceUrl/dataTime/verifiedAt/license/attribution/purpose`，WGS84校区范围用于预览，地点入口保持 `coordinates:null`。无效发布文件会回退到已打包的目录。[控制器](../src/main/java/com/guide/campus/CampusAssistantController.java#L34)、[目录校验](../src/main/java/com/guide/campus/CampusCatalog.java#L99)
+
+### API-067 校园资料管理
+
+`GET /api/admin/campus/catalog` 需要 ADMIN 会话。无参数，返回 `{revision, source, catalog}`。来源 `bundled/saved/fallback` 分别表示打包目录、有效发布文件和读盘失败回退。`catalog` 使用公开目录结构，`revision` 是该快照的内容令牌。
+
+`PUT /api/admin/campus/catalog` 需要 ADMIN 会话、CSRF 头及 `application/json`。发送 `{"revision":"GET 返回的令牌","catalog":{"version":"2026-11-09","campuses":[…],"places":[…],"tasks":[…],"assets":[…]}}`。成功返回新 `revision`、`source=saved` 和完整目录。目录校验失败返回400与 `INVALID_CAMPUS_CATALOG`，旧景区数组返回400与 `LEGACY_SCENIC_CATALOG`。过期编辑返回409与 `CAMPUS_CATALOG_CONFLICT`，写盘失败返回500与 `CAMPUS_CATALOG_SAVE_FAILED`。先写盘再发布，后续读取使用同一目录。未登录或权限不足分别返回401和403。[管理端点](../src/main/java/com/guide/campus/CampusCatalogAdminController.java#L25)、[发布操作](../src/main/java/com/guide/campus/CampusCatalogStore.java#L72)
+
+执行 `mvn -Dtest=SecurityIntegrationTest,CampusCatalogStoreTest test` 复验管理员、CSRF、失败回滚、查询和重启。[验收说明](test_reference.md#L359)
 
 ## API-054b 校园上下文
 
-`GET /api/campus/context`，服务函数 `CampusAssistantService.current`，Cookie拥有独立校园会话。无请求参数，首次访问建立会话。响应示例 `{"conversationId":"session-uuid","contextRevision":0,"campusId":null,"placeId":null,"serverTime":"2026-11-09T11:00:00Z","timezone":"Asia/Shanghai"}`。后续可带 `taskId/audience/position/simulated/hour/time/weather/routePending` 等本次条件，字段是否存在以已提交状态为准。[快照读取](../src/main/java/com/guide/campus/CampusAssistantService.java#L37)
+`GET /api/campus/context`，服务函数 `CampusAssistantService.current`，Cookie拥有独立校园会话。无请求参数，首次访问建立会话。响应示例省略目录令牌 `{"conversationId":"session-uuid","contextRevision":0,"campusId":null,"placeId":null,"serverTime":"2026-11-09T11:00:00Z","timezone":"Asia/Shanghai"}`。响应带 `catalogRevision`，后续可带 `taskId/audience/position/simulated/hour/time/weather/routePending` 等本次条件。[快照读取](../src/main/java/com/guide/campus/CampusAssistantService.java#L168)
 
 `context.placeId` 表示浏览主题或导航目的地。`context.position.placeId` 表示物理位置声明，位置携带 `source/timestamp`，可选WGS84 `latitude/longitude/accuracy`。用户说“我已经在图书馆内”时记录 `confirmed`、地点ID和确认时点。馆外、门口、附近或明确离馆清除旧物理证据为 `position:null`，保留主题和目的地。离线规则限定句首或标点子句起始的当前声明，馆外后缀支持可选“的”和空白。“等我进入图书馆再静音”等未来条件、假设与意向语句保持原物理证据时点。模型增强回答沿用同一应用位置边界。[位置语义](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L266)
 
@@ -266,6 +274,8 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 `POST /api/campus/chat`，服务函数 `CampusAssistantService.chat`，同源Cookie和CSRF必需。先GET `/api/auth/csrf`，沿返回 `headerName/token` 发送请求头。必填 `requestId/conversationId/contextRevision/message`。ID为1～100位字母数字下划线短横线，revision为非负整数，message为非空文本最多2000字符，完整请求最多16000字符。
 
 可选 `campusId/placeId/audience/origin/context`，校区与地点ID须在目录且相互一致，audience为student/staff/visitor/alumni，origin为user/choice/proactive_accept。正式建议点击发送返回的 `choices[].message` 并设置origin，选项版本守卫在客户端校验。
+
+浏览器可随请求附上 `catalogRevision`。旧目录发起新请求时返回409与 `CATALOG_CHANGED`，页面保存草稿并提供刷新入口。已提交的相同请求仍可重放。[目录版本校验](../src/main/java/com/guide/campus/CampusRequestValidation.java#L23)
 
 ```json
 {"requestId":"request-001","conversationId":"从context获取","contextRevision":0,"message":"平乐园补卡","origin":"user","context":{"simulated":false,"position":null}}

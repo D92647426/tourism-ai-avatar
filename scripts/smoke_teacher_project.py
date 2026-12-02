@@ -324,7 +324,11 @@ def verify(jar: Path, java: str, port: int, timeout: float) -> dict:
             process = start_server()
             try:
                 home = wait_ready(process, base, timeout)
-                assert b"live2d" in home.lower(), "Homepage does not reference Live2D."
+                assert b"campus.js" in home, "Default homepage must open the campus assistant."
+                scenic_home = fetch(base + "/scenic")
+                assert b"live2d" in scenic_home.lower(), "Scenic demo must still serve Live2D."
+                assert b"campus-admin.js" in fetch(base + "/admin.html"), "Campus administration page missing."
+                assert b"/js/admin.js" in fetch(base + "/scenic-admin.html"), "Scenic administration page missing."
                 spots = json.loads(fetch(base + "/api/spots"))
                 assert isinstance(spots, list) and spots, "No scenic spots returned."
 
@@ -388,7 +392,7 @@ def verify(jar: Path, java: str, port: int, timeout: float) -> dict:
                 assert bad_mode == 400
                 assert json.loads(fetch(base + "/api/chat/context", opener=opener))["narrationMode"] == "brief"
                 # REQ-047/048: packaged assets and real sequential station/candidate contracts.
-                assert b"chatJourneyNext" in home
+                assert b"chatJourneyNext" in scenic_home
                 for asset in ("journey-core.js", "journey.js", "chat-references.js", "chat-followups.js", "chat-audio.js", "theme-guide.js"):
                     assert fetch(base + "/js/" + asset), asset
                 for name in ("灵山大佛", "灵山梵宫"):
@@ -492,20 +496,50 @@ def verify(jar: Path, java: str, port: int, timeout: float) -> dict:
                 assert status == 400 and json.loads(body)["code"] == "INVALID_CONFIG"
                 assert json.loads(fetch(base + "/api/digital-human-config")) == expected
                 assert (data / "config.json").read_bytes() == before
+
+                # REQ-067: one saved campus catalog feeds public reads and survives process restart.
+                campus_admin = base + "/api/admin/campus/catalog"
+                published_path = base + "/api/campus/catalog"
+                assert status_of(campus_admin)[0] == 401
+                current_catalog = json.loads(fetch(campus_admin, opener=opener))
+                old_revision = current_catalog["revision"]
+                campus = current_catalog["catalog"]
+                campus["places"][0]["aliases"].append("管理员验收点")
+                campus["maintenanceNote"] = {"source": "http-smoke"}
+                edit = {"revision": old_revision, "catalog": campus}
+                saved_catalog = json.loads(fetch(campus_admin, edit, headers, opener, method="PUT"))
+                assert saved_catalog["revision"] != old_revision and saved_catalog["source"] == "saved"
+                assert json.loads(fetch(published_path)) == campus
+                saved_bytes = (data / "campus-catalog.json").read_bytes()
+                legacy = {"revision": saved_catalog["revision"], "catalog": json.loads(fetch(base + "/api/admin/knowledge", opener=opener))}
+                status, error = status_of(campus_admin, legacy, headers, opener, method="PUT")
+                assert status == 400 and json.loads(error)["code"] == "LEGACY_SCENIC_CATALOG"
+                assert (data / "campus-catalog.json").read_bytes() == saved_bytes
+
                 process.terminate(); process.wait(timeout=10)
                 process = start_server()
                 wait_ready(process, base, timeout)
                 assert json.loads(fetch(base + "/api/digital-human-config")) == expected
                 assert status_of(base + "/api/admin/digital-human-config")[0] == 401
+                assert json.loads(fetch(published_path)) == campus
+                visitor = make_opener()
+                campus_context = json.loads(fetch(base + "/api/campus/context", opener=visitor))
+                assert campus_context["catalogRevision"] == saved_catalog["revision"]
+                campus_csrf = json.loads(fetch(base + "/api/auth/csrf", opener=visitor))
+                campus_turn = json.loads(fetch(base + "/api/campus/chat",
+                    {**campus_context, "requestId": "saved-catalog", "message": "平乐园管理员验收点"},
+                    {campus_csrf["headerName"]: campus_csrf["token"]}, visitor))
+                assert campus_turn["sceneAction"]["placeIds"] == [campus["places"][0]["id"]]
                 return {"status": "passed", "spot_count": len(spots), "campus": verify_campus(base),
-                        "checks": ["homepage", "spots", "csrf_token", "public_config",
+                        "checks": ["campus_homepage", "scenic_demo", "both_admin_pages", "spots", "csrf_token", "public_config",
                                    "narration_modes", "narration_session_restore", "narration_invalid_rollback", "narration_reset",
                                    "journey_assets", "followup_asset", "audio_asset", "theme_three_stops", "theme_invalid_rollback", "local_followup_replies", "journey_station_handoff", "knowledge_candidate_contract",
                                    "admin_anonymous_401", "csrf_missing_rejected",
                                    "offline_chat", "live2d_definition",
                                    "live2d_model_file", "live2d_helper", "admin_display_partial_save",
                                    "anonymous_saved_display", "invalid_display_rollback",
-                                   "display_survives_restart", "admin_config_still_protected"]}
+                                   "display_survives_restart", "admin_config_still_protected",
+                                   "campus_publication", "scenic_import_rejected", "campus_catalog_survives_restart"]}
             except Exception:
                 log.flush()
                 print(log_path.read_text(encoding="utf-8", errors="replace")[-4000:])
