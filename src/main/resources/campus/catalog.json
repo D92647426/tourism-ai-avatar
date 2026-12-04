@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-09",
+  "version": "2026-12-05",
   "campuses": [
     {
       "id": "pingleyuan",
@@ -589,10 +589,10 @@
         "图书馆"
       ],
       "category": "library",
-      "summary": "通州校区图书馆馆舍之一，设有人工服务台。具体日期服务时段需查询图书馆通知。",
+      "summary": "通州校区图书馆馆舍。馆方日常时段为每日 8:00–22:30，人工服务至 21:00。具体业务时段与临时调整以馆方通知为准。",
       "address": "通州区潞苑南大街89号，汲学馆（具体入口待核验）",
       "sourceUrl": "https://lib.bjut.edu.cn/tsggk/fwsj.htm",
-      "verifiedAt": "2026-11-09",
+      "verifiedAt": "2026-12-05",
       "coordinateStatus": "unverified",
       "coordinates": null,
       "assetIds": []
@@ -607,10 +607,10 @@
         "图书馆"
       ],
       "category": "library",
-      "summary": "通州校区图书馆馆舍之一。各分区服务及具体日期开放安排需查询图书馆通知。",
+      "summary": "通州校区图书馆馆舍。馆方日常开馆时段为每日 8:00–21:00。人工业务及节假日安排请查看对应通知。",
       "address": "通州区潞苑南大街89号，耕园馆（具体入口待核验）",
       "sourceUrl": "https://lib.bjut.edu.cn/tsggk/fwsj.htm",
-      "verifiedAt": "2026-11-09",
+      "verifiedAt": "2026-12-05",
       "coordinateStatus": "unverified",
       "coordinates": null,
       "assetIds": []
@@ -646,6 +646,126 @@
       "address": "通州区潞苑南大街89号，体育馆（具体入口待核验）",
       "sourceUrl": "https://cmt.bjut.edu.cn/info/1101/1934.htm",
       "verifiedAt": "2026-11-09",
+      "coordinateStatus": "unverified",
+      "coordinates": null,
+      "assetIds": []
+    },
+    {
+      "id": "tongzhou-jixue-teaching",
+      "campusId": "tongzhou",
+      "name": "汲学楼",
+      "aliases": [
+        "通汲学楼",
+        "通州汲学楼",
+        "汲学楼"
+      ],
+      "category": "teaching",
+      "summary": "教务处将这里标为“通汲学楼”。楼内图书馆服务可另查汲学馆。课程、教室及实际出入口以教务系统或当次通知为准。",
+      "address": "北京市通州区潞苑南大街",
+      "sourceUrl": "https://undergrad.bjut.edu.cn/info/1213/2747.htm",
+      "verifiedAt": "2026-12-05",
+      "coordinateStatus": "unverified",
+      "coordinates": null,
+      "assetIds": []
+    },
+    {
+      "id": "tongzhou-first-teaching",
+      "campusId": "tongzhou",
+      "name": "第一教学楼",
+      "aliases": [
+        "通1教",
+        "通一教",
+        "通州一教",
+        "通州第一教学楼",
+        "第一教学楼",
+        "第1教学楼"
+      ],
+      "category": "teaching",
+      "summary": "教务处公布的通州教学楼简称为“通1教”。课程、教室及实际出入口以教务系统或当次通知为准。",
+      "address": "北京市通州区潞苑南大街",
+      "sourceUrl": "https://undergrad.bjut.edu.cn/info/1218/2659.htm",
+      "verifiedAt": "2026-12-05",
+      "coordinateStatus": "unverified",
+      "coordinates": null,
+      "assetIds": []
+    },
+    {
+      "id": "tongzhou-second-teaching",
+      "campusId": "tongzhou",
+      "name": "第二教学楼",
+      "aliases": [
+        "通2教",
+        "通二教",
+        "通州二教",
+        "通州第二教学楼",
+        "第二教学楼",
+        "第2教学楼"
+      ],
+      "category": "teaching",
+      "summary": "教务系统中的“通2教”指通州校区第二教学楼。课程、教室及实际出入口以教务系统或当次通知为准。",
+      "address": "北京市通州区潞苑南大街",
+      "sourceUrl": "https://undergrad.bjut.edu.cn/info/1213/2747.htm",
+      "verifiedAt": "2026-12-05",
+      "coordinateStatus": "unverified",
+      "coordinates": null,
+      "assetIds": []
+    },
+    {
+      "id": "tongzhou-third-teaching",
+      "campusId": "tongzhou",
+      "name": "第三教学楼",
+      "aliases": [
+        "通3教",
+        "通三教",
+        "通州三教",
+        "通州第三教学楼",
+        "第三教学楼",
+        "第3教学楼"
+      ],
+      "category": "teaching",
+      "summary": "教务处公布的通州教学楼简称为“通3教”。课程、教室及实际出入口以教务系统或当次通知为准。",
+      "address": "北京市通州区潞苑南大街",
+      "sourceUrl": "https://undergrad.bjut.edu.cn/info/1218/2659.htm",
+      "verifiedAt": "2026-12-05",
+      "coordinateStatus": "unverified",
+      "coordinates": null,
+      "assetIds": []
+    },
+    {
+      "id": "tongzhou-fourth-teaching",
+      "campusId": "tongzhou",
+      "name": "第四教学楼",
+      "aliases": [
+        "通4教",
+        "通四教",
+        "通州四教",
+        "通州第四教学楼",
+        "第四教学楼",
+        "第4教学楼"
+      ],
+      "category": "teaching",
+      "summary": "教务系统中的“通4教”指通州校区第四教学楼。课程、教室及实际出入口以教务系统或当次通知为准。",
+      "address": "北京市通州区潞苑南大街",
+      "sourceUrl": "https://undergrad.bjut.edu.cn/info/1213/2747.htm",
+      "verifiedAt": "2026-12-05",
+      "coordinateStatus": "unverified",
+      "coordinates": null,
+      "assetIds": []
+    },
+    {
+      "id": "tongzhou-jixue-service-desk",
+      "campusId": "tongzhou",
+      "name": "汲学馆服务台",
+      "aliases": [
+        "汲学馆服务台",
+        "汲学楼服务台",
+        "通州汲学馆服务台"
+      ],
+      "category": "service",
+      "summary": "可按通知到这里领取校本部与通州互借的预约图书，也可咨询一卡通的图书馆功能。馆方电话 010-67396736。",
+      "address": "北京市通州区潞苑南大街",
+      "sourceUrl": "https://lib.bjut.edu.cn/fw/jyfw/bb_tzxqhj.htm",
+      "verifiedAt": "2026-12-05",
       "coordinateStatus": "unverified",
       "coordinates": null,
       "assetIds": []
@@ -705,8 +825,8 @@
           ],
           "steps": [
             "先确认你说的学生卡是校园一卡通还是学生证。",
-            "当前核验的迁址通知明确本部窗口。该校区的具体办理地点、挂失路径与流程待咨询核实。",
-            "可拨迁址通知中的咨询电话67392037询问适用校区与所需材料。"
+            "网信中心周报记录两校区信息化服务大厅开展一卡通业务，通州窗口楼号与办公时段仍待确认。",
+            "可以拨 010-67392037 咨询通州实体卡的挂失、补办及受理地点。"
           ],
           "placeId": null,
           "sourceUrl": "https://xxh.bjut.edu.cn/info/1047/2422.htm",
@@ -718,6 +838,12 @@
             "openingHours",
             "currentLossReportingPath",
             "studentIdentityDocumentProcedure"
+          ],
+          "sourceRefs": [
+            {
+              "title": "网信中心2026年第39期周报",
+              "url": "https://xxh.bjut.edu.cn/info/1048/2464.htm"
+            }
           ]
         },
         {
@@ -840,7 +966,7 @@
           ],
           "steps": [
             "通州图书馆有汲学馆和耕园馆，先确认要去哪个馆及具体用途。",
-            "如需人工咨询可前往汲学馆服务台，具体日期开放时段与学习分区需查询图书馆通知。"
+            "馆方日常开馆时段为汲学馆每日 8:00–22:30，耕园馆每日 8:00–21:00。具体日期与学习分区以图书馆通知为准。"
           ],
           "placeId": "tongzhou-jixue-library",
           "sourceUrl": "https://lib.bjut.edu.cn/tsggk/fwsj.htm",
@@ -905,7 +1031,7 @@
           "steps": [
             "校友凭校友证明与身份证核验登记。其他无相关证件者须提前申请批准备案后凭身份证登记。",
             "校门入校规则另查。入馆资格按入馆须知核验，借阅资格需另行核实。",
-            "先确认要去汲学馆还是耕园馆，具体日期开放安排需查询图书馆通知。"
+            "馆方日常开馆时段为汲学馆每日 8:00–22:30，耕园馆每日 8:00–21:00。建议事先确认所参观馆舍及当天安排。"
           ],
           "placeId": "tongzhou-jixue-library",
           "sourceUrl": "https://lib.bjut.edu.cn/info/1147/1005.htm",
@@ -919,6 +1045,10 @@
             {
               "title": "图书馆入馆须知",
               "url": "https://lib.bjut.edu.cn/info/1147/1005.htm"
+            },
+            {
+              "title": "图书馆日常服务时间",
+              "url": "https://lib.bjut.edu.cn/tsggk/fwsj.htm"
             }
           ]
         }
@@ -1048,6 +1178,149 @@
             {
               "title": "图书馆入馆须知",
               "url": "https://lib.bjut.edu.cn/info/1147/1005.htm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "library-intercampus-loan",
+      "name": "本部与通州通借通还",
+      "aliases": [
+        "跨校区借书",
+        "跨校区还书",
+        "跨校区取书",
+        "跨校区借阅",
+        "跨校区借还",
+        "本部通州互借",
+        "通借通还",
+        "两校区互借",
+        "两校区借还",
+        "异地还书",
+        "取还书"
+      ],
+      "variants": [
+        {
+          "id": "intercampus-loan-pingleyuan",
+          "campusId": "pingleyuan",
+          "audiences": [
+            "student",
+            "staff"
+          ],
+          "verifiedAt": "2026-12-05",
+          "steps": [
+            "有借阅权限的读者可到藏书所在馆直接办理，或在“我的图书馆”和学校图书馆公众号中预约。",
+            "收到到馆通知后，本人持校园一卡通到校本部逸夫图书馆二层总服务台取书。",
+            "逸夫图书馆与汲学馆的图书可在本部、通州任一校区归还。",
+            "出发前核对通知及当天服务安排，可致电 010-67391819。"
+          ],
+          "placeId": "pingleyuan-library-service-desk",
+          "sourceUrl": "https://lib.bjut.edu.cn/fw/jyfw/bb_tzxqhj.htm",
+          "unknownFields": [
+            "currentLoanAvailability",
+            "dateSpecificService",
+            "entranceCoordinates"
+          ],
+          "sourceRefs": [
+            {
+              "title": "图书馆日常服务时间",
+              "url": "https://lib.bjut.edu.cn/tsggk/fwsj.htm"
+            }
+          ]
+        },
+        {
+          "id": "intercampus-loan-tongzhou",
+          "campusId": "tongzhou",
+          "audiences": [
+            "student",
+            "staff"
+          ],
+          "verifiedAt": "2026-12-05",
+          "steps": [
+            "有借阅权限的读者可到藏书所在馆直接办理，或在“我的图书馆”和学校图书馆公众号中预约。",
+            "收到到馆通知后，本人持校园一卡通到通州汲学馆服务台取书。",
+            "逸夫图书馆与汲学馆的图书可在本部、通州任一校区归还。",
+            "出发前核对通知及当天服务安排，可致电 010-67396736。"
+          ],
+          "placeId": "tongzhou-jixue-service-desk",
+          "sourceUrl": "https://lib.bjut.edu.cn/fw/jyfw/bb_tzxqhj.htm",
+          "unknownFields": [
+            "currentLoanAvailability",
+            "dateSpecificService",
+            "entranceCoordinates"
+          ],
+          "sourceRefs": [
+            {
+              "title": "图书馆日常服务时间",
+              "url": "https://lib.bjut.edu.cn/tsggk/fwsj.htm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "library-card-function",
+      "name": "一卡通图书馆功能开通与挂失",
+      "aliases": [
+        "一卡通图书馆功能",
+        "校园卡图书馆功能",
+        "开通图书馆功能",
+        "挂失图书馆功能",
+        "挂失借阅功能",
+        "开通借阅功能",
+        "开通借阅权限",
+        "图书馆借阅功能"
+      ],
+      "variants": [
+        {
+          "id": "library-card-function-pingleyuan",
+          "campusId": "pingleyuan",
+          "audiences": [
+            "student",
+            "staff"
+          ],
+          "verifiedAt": "2026-12-05",
+          "steps": [
+            "全日制学生办理一卡通后，借阅权限自动开通。其他持卡人员可按馆方证件管理说明申请激活。",
+            "校本部逸夫图书馆二层总服务台受理图书馆功能的开通或挂失。馆方列出的日常业务时段为工作日 8:00–11:30 和 13:30–17:00。",
+            "出发前可拨 010-67391819 核对具体日期。实体卡遗失和补卡由一卡通服务另行办理。"
+          ],
+          "placeId": "pingleyuan-library-service-desk",
+          "sourceUrl": "https://lib.bjut.edu.cn/tsggk/fwsj.htm",
+          "unknownFields": [
+            "dateSpecificService",
+            "entranceCoordinates"
+          ],
+          "sourceRefs": [
+            {
+              "title": "图书馆证件管理",
+              "url": "https://lib.bjut.edu.cn/fw/jyfw/zjgl.htm"
+            }
+          ]
+        },
+        {
+          "id": "library-card-function-tongzhou",
+          "campusId": "tongzhou",
+          "audiences": [
+            "student",
+            "staff"
+          ],
+          "verifiedAt": "2026-12-05",
+          "steps": [
+            "全日制学生办理一卡通后，借阅权限自动开通。其他持卡人员可按馆方证件管理说明申请激活。",
+            "通州汲学馆服务台受理图书馆功能的开通或挂失。馆方列出的日常业务时段为每日 8:00–11:30 和 13:30–16:30。",
+            "出发前可拨 010-67396736 核对具体日期。实体卡遗失和补卡由一卡通服务另行办理。"
+          ],
+          "placeId": "tongzhou-jixue-service-desk",
+          "sourceUrl": "https://lib.bjut.edu.cn/tsggk/fwsj.htm",
+          "unknownFields": [
+            "dateSpecificService",
+            "entranceCoordinates"
+          ],
+          "sourceRefs": [
+            {
+              "title": "图书馆证件管理",
+              "url": "https://lib.bjut.edu.cn/fw/jyfw/zjgl.htm"
             }
           ]
         }

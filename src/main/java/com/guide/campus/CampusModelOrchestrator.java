@@ -39,7 +39,9 @@ final class CampusModelOrchestrator {
     }
 
     ObjectNode answer(ObjectNode local, ObjectNode context, ArrayNode history, String message, BooleanSupplier ownsRequest) {
-        if (!client.isEnabled() || context.path("campusId").asText("").isEmpty() || context.path("routePending").asBoolean()) return local;
+        if (!client.isEnabled() || context.path("campusId").asText("").isEmpty()
+                || context.path("routePending").asBoolean()
+                || CampusLocalAnswers.isAuthoritativeLibraryTurn(context, local.path("sceneAction"))) return local;
         Future<ObjectNode> future = null;
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(deadlineMillis);
         try {

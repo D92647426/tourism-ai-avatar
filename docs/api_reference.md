@@ -249,7 +249,7 @@ GET /api/themes 公开返回数组，元素含 id/title/question/notice/stops，
 POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，text必填1–80 Unicode字符、不得控制字符（LF/Tab除外），speed可选数值0.5–2默认1。例 `{"text":"你好，我是景区导游。","speed":0.9}` →200 `audio/wav` 二进制WAV，`Cache-Control:no-store`。失败400 INVALID_SPEECH、401未登录、403 CSRF失败、503禁用/繁忙/不可用、502坏音频或上游错误、504读取超时，JSON `{"code":"SPEECH_UNAVAILABLE","message":"角色声线暂不可用，可使用系统声音。"}`；不返回上游正文/路径。控制器 [LocalSpeechController.synthesize](../src/main/java/com/guide/controller/LocalSpeechController.java#L21)，服务 [LocalSpeechService.synthesize](../src/main/java/com/guide/service/LocalSpeechService.java#L41)。输入不写聊天历史。测试 [Java代理测试](../src/test/java/com/guide/service/LocalSpeechServiceTest.java#L11)、[身份/CSRF测试](../src/test/java/com/guide/security/SecurityIntegrationTest.java#L200)。内部工作进程API与队列见 [设计](local_voice_design.md#L1)。
 
 
-## API-054a 校园目录
+## API-054a 校园目录（首版）
 
 `GET /api/campus/catalog`，公开读取，服务函数 `CampusAssistantController.catalog → CampusCatalog.snapshot`，无请求参数。响应为 `version/campuses/places/tasks/assets` 对象，当前5校区、26地点、7事项19变体、8素材。示例 `{"version":"2026-11-09","campuses":[{"id":"pingleyuan","name":"校本部（平乐园）"}],"places":[],"tasks":[],"assets":[]}` 仅展示结构，数组内容以实际目录为准。地点含 `coordinateStatus/coordinates/assetIds/sourceUrl/verifiedAt`，事项变体补充来源为可选 `sourceRefs=[{title,url}]`。
 
@@ -259,7 +259,7 @@ POST `/api/speech/synthesize`，登录+CSRF，JSON对象只允许text/speed，te
 
 `GET /api/campus/context`，服务函数 `CampusAssistantService.current`，Cookie拥有独立校园会话。无请求参数，首次访问建立会话。响应示例 `{"conversationId":"session-uuid","contextRevision":0,"campusId":null,"placeId":null,"serverTime":"2026-11-09T11:00:00Z","timezone":"Asia/Shanghai"}`。后续可带 `taskId/audience/position/simulated/hour/time/weather/routePending` 等本次条件，字段是否存在以已提交状态为准。[快照读取](../src/main/java/com/guide/campus/CampusAssistantService.java#L37)
 
-`context.placeId` 表示浏览主题或导航目的地。`context.position.placeId` 表示物理位置声明，位置携带 `source/timestamp`，可选WGS84 `latitude/longitude/accuracy`。用户说“我已经在图书馆内”时记录 `confirmed`、地点ID和确认时点。馆外、门口、附近或明确离馆清除旧物理证据为 `position:null`，保留主题和目的地。离线规则限定句首或标点子句起始的当前声明，馆外后缀支持可选“的”和空白。“等我进入图书馆再静音”等未来条件、假设与意向语句保持原物理证据时点。模型增强回答沿用同一应用位置边界。[位置语义](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L266)
+`context.placeId` 表示浏览主题或导航目的地。`context.position.placeId` 表示物理位置声明，位置携带 `source/timestamp`，可选WGS84 `latitude/longitude/accuracy`。用户说“我已经在图书馆内”时记录 `confirmed`、地点ID和确认时点。馆外、门口、附近或明确离馆清除旧物理证据为 `position:null`，保留主题和目的地。离线规则限定句首或标点子句起始的当前声明，馆外后缀支持可选“的”和空白。“等我进入图书馆再静音”等未来条件、假设与意向语句保持原物理证据时点。模型增强回答沿用同一应用位置边界。[位置语义](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L452)
 
 ## API-054c 校园聊天
 
@@ -307,6 +307,10 @@ time/dataTime按请求供应商Asia/Shanghai参数解释，fetchedAt为UTC。sta
 
 六端点统一测试命令为 `python -X utf8 scripts/smoke_teacher_project.py --jar target/ai-guide-1.0.0.jar --port 18090`。该命令启动隔离JAR并检查真实Cookie/CSRF、契约、业务与素材，天气有效响应另由替身Java测试和当次供应商联调验证。[verify_campus](../scripts/smoke_teacher_project.py#L76)
 
+
+### API-068 校区取还书和通州楼号
+
+沿用 `GET /api/campus/catalog` 和 `POST /api/campus/chat`，请求形状、鉴权及版本规则与上文一致。2026-12-05 打包目录包含 5 校区、32 地点、9 事项 23 个变体及 8 素材。跨校区借书回复可用 `RETURN_STAGE` 及两个取还地点选择，`context.placeId` 为空。用户选定后，`SHOW_SERVICE_TASK` 的 `taskId` 为 `library-intercampus-loan`，`placeIds` 为相应服务台，`context.position` 保留出发地。通州楼号定位到教学楼，入口坐标仍为空。[离线业务](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L289) [HTTP 验收](../scripts/smoke_teacher_project.py#L273) [启用模型时的业务回归](../src/test/java/com/guide/campus/CampusModelHttpTest.java#L65)
 
 ### API-054 内部陪伴快照与最终业务语义
 

@@ -62,6 +62,25 @@ class CampusModelHttpTest {
         } finally { server.stop(0); }
     }
 
+    @Test void confirmedIntercampusDeskAndRouteStayGroundedWhenProviderIsEnabled() throws Exception {
+        List<JsonNode> requests = new ArrayList<>();
+        ObjectNode route = runProvider(n -> n == 1
+                ? toolMessage("get_place", "{\"placeId\":\"tongzhou-gymnasium\"}", n)
+                : finalMessage("{\"reply\":\"去体育馆。\",\"sceneAction\":{\"type\":\"SHOW_PLACE\",\"placeIds\":[\"tongzhou-gymnasium\"],\"taskId\":null}}"),
+                requests, (service, session) -> {
+                    service.chat(session, service.current(session).put("requestId", "loan-1").put("message", "怎么跨校区借书"));
+                    ObjectNode desk = service.chat(session, service.current(session)
+                            .put("requestId", "loan-2").put("message", "在通州校区取还书"));
+                    assertEquals("tongzhou-jixue-service-desk", desk.path("sceneAction").path("placeIds").path(0).asText());
+                    service.chat(session, service.current(session).put("requestId", "loan-3").put("message", "带我过去"));
+                    return service.chat(session, service.current(session)
+                            .put("requestId", "loan-4").put("message", "我在平乐园第四教学楼"));
+                });
+        assertEquals("SHOW_ROUTE", route.path("sceneAction").path("type").asText());
+        assertEquals("tongzhou-jixue-service-desk", route.path("sceneAction").path("placeIds").path(0).asText());
+        assertTrue(requests.isEmpty());
+    }
+
     @Test void unknownToolsIdsMalformedRepliesAndExcessiveRoundsFallBack() throws Exception {
         List<IntFunction<ObjectNode>> scenarios = new ArrayList<>();
         scenarios.add(n -> toolMessage("unknown_tool", "{}", n));

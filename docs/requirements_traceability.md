@@ -182,6 +182,10 @@ REQ-055限定复审补齐无关地点照片切换后的导航闭环。同业务�
 
 [使用与验收](campus_map_lab.md#L1)、[地图](../src/main/resources/static/js/campus-map.js#L34)、[面板](../src/main/resources/static/js/campus-location-lab.js#L5)、[环境](../src/main/resources/static/js/campus-environment.js#L155)、[数据生成](../scripts/update_campus_map.py#L145)。角色选型检索见[RuiC-2D与燕小北娘化调研](ruic2d_yanxiaobei_research.md#L1)。
 
+## REQ-068 跨校区取还书与通州地点
+
+对应 [#60](https://github.com/D92647426/tourism-ai-avatar/issues/60) 首批资料。离线识别教务系统楼号，区分图书馆、教学楼和服务台。跨校区取还书先确认取还校区，再按所选校区显示服务台、步骤与来源。访客和校友继续核对入馆与借阅条件。实际起点与目的地分别保存，已选择的服务台由本地目录确定。实体一卡通与借阅功能挂失各用自身的办理依据。[资料核对](bjut_campus_sources_2026-12.md#L1) [事项逻辑](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L289) [回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102)
+
 ## REQ-062 可动燕小北接入校园助手
 
 对应[议题 #69](https://github.com/D92647426/tourism-ai-avatar/issues/69)。

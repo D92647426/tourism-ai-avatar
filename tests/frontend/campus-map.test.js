@@ -261,6 +261,21 @@ test('campuses without packaged geometry keep a labeled empty view centered on t
     view.destroy();
 });
 
+test('a Tongzhou classroom preview offers a named address search without an empty map', async () => {
+    const f = leaflet({requireViewBeforeLayers:true});
+    const p = page({Leaflet:f.L});
+    await flush();
+    await answer(p, 1, 'tongzhou-second-teaching', {
+        context:{campusId:'tongzhou', placeId:'tongzhou-second-teaching'}
+    });
+    const scene = p.nodes.get('sceneContent');
+    assert.match(scene.textContent, /校内底图待补充/);
+    assert.equal(f.maps.length, 0);
+    const search = descendants(scene).find(node => node.textContent === '在高德搜索这个地点');
+    assert.equal(new URL(search.href).searchParams.get('keyword'),
+        '北京工业大学 通州校区 第二教学楼 北京市通州区潞苑南大街');
+});
+
 test('scene replacements dispose maps, KEEP_SCENE retains them and page exit cleans the live scene', async () => {
     const f = leaflet({requireViewBeforeLayers:true}); const p = page({Leaflet:f.L}); await flush();
     await answer(p, 1, 'pingleyuan-library');

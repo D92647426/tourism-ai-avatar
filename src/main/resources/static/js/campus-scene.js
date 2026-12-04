@@ -104,9 +104,13 @@
         function place(id) { return catalog.places.find(function (p) { return p.id === id; }); }
         function photoFor(p) { return catalog.assets.find(function (a) { return a.placeId === p.id && a.kind === 'photo'; }); }
         function liveMap(campus, targetPlaceId) {
+            var environment = options.getEnvironment ? options.getEnvironment() || {} : {};
+            if (targetPlaceId && !campus.mapPreview && !(root.CampusMap && root.CampusMap.coordinates(environment.position))) {
+                return element('p', '该校区校内底图待补充。', 'scene-meta');
+            }
             if (!root.L || !root.CampusMap) return mapPanel(campus);
             var view = CampusMap.create({campus:campus,catalog:catalog,targetPlaceId:targetPlaceId,
-                environment:options.getEnvironment ? options.getEnvironment() : {},onChoice:options.onChoice});
+                environment:environment,onChoice:options.onChoice});
             mapViews.push(view); return view.element;
         }
         function clearMaps() { mapViews.forEach(function (view) { view.destroy(); }); mapViews = []; }

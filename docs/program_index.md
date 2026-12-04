@@ -160,7 +160,9 @@
 API、配置与使用步骤见 [校园API](api_reference.md#L252)、[运行手册](campus_demo_runbook.md#L1)，旧景区模块索引继续适用各自入口。
 
 
-`CampusLocalAnswers.reconcile` 在模型动作验证完成后统一业务条件与当前建议，复用本地事项变体和图书馆用途选项。`CampusEnvironment.syncEnvironment` 维护物理证据版本，位置复核按钮仅把真实点击作为新确认。[最终协调](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L144)、[环境版本](../src/main/resources/static/js/campus-environment.js#L23)、[显式复核](../src/main/resources/static/js/campus-environment.js#L231)
+`CampusLocalAnswers.reconcile` 在模型动作验证完成后统一业务条件与当前建议，复用本地事项变体和图书馆用途选项。`CampusEnvironment.syncEnvironment` 维护物理证据版本，位置复核按钮仅把真实点击作为新确认。[最终协调](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L330)、[环境版本](../src/main/resources/static/js/campus-environment.js#L23)、[显式复核](../src/main/resources/static/js/campus-environment.js#L231)
+
+`CampusLocalAnswers.loanCampus` 识别取还书的目的校区，`intercampusLoan` 根据已核验的事项变体生成服务台选择和来源。校区选择沿用同一对话，实体卡窗口和借阅功能各由对应事项提供。[取还地点判断](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L242) [取还书流程](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L289) [目录事项](../src/main/resources/campus/catalog.json#L1187)
 
 
 `CampusLocalAnswers.photoPlace` 共用当前地点照片及已知本部library-area父馆外观映射。照片意图在模型增强前更新浏览目标，最终协调按实际地点关联判定业务连续性。[照片映射](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L196)、[照片入口](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L60)

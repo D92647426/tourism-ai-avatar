@@ -139,7 +139,7 @@ class CampusCatalogTest {
         CampusCatalog catalog = new CampusCatalog();
         JsonNode assets = catalog.snapshot().path("assets");
         assertEquals(8, assets.size());
-        assertEquals(26, catalog.snapshot().path("places").size());
+        assertEquals(32, catalog.snapshot().path("places").size());
         for (JsonNode asset : assets) {
             assertTrue(asset.path("path").asText().startsWith("/media/campus/"));
             assertTrue(asset.path("sourceUrl").asText().startsWith("https://"));
