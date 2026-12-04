@@ -336,7 +336,7 @@ TEST-061新增6项Java测试，覆盖[本地多种位置来源与缺起点](../s
 
 ## TEST-068 跨校区借还和通州查询
 
-执行 `mvn -Dtest=CampusAssistantTest,CampusCatalogTest,CampusModelHttpTest test` 及 `python scripts/smoke_teacher_project.py --jar target/ai-guide-1.0.0.jar`。预期跨校区提问先给两处取还选项，选择后保持原物理位置，单独解析本部与通州的教务或服务点，并保留访客申请、来源与借阅权限提示。通州补实体卡地点仍为空。若测试失败，核对原问题中的取还目标、校园会话上下文及目录条目来源。[本地会话回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102) [JAR 场景回归](../scripts/smoke_teacher_project.py#L271)
+执行 `mvn -Dtest=CampusAssistantTest,CampusCatalogTest,CampusModelHttpTest test` 及 `python scripts/smoke_teacher_project.py --jar target/ai-guide-1.0.0.jar`。预期跨校区提问先给两处取还选项，选择后保持原物理位置，单独解析本部与通州的教务或服务点，并保留访客申请、来源与借阅权限提示。通州补实体卡地点仍为空。若测试失败，核对原问题中的取还目标、校园会话上下文及目录条目来源。[本地会话回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102) [JAR 场景回归](../scripts/smoke_teacher_project.py#L273)
 
 ## TEST-062 可动燕小北与语音联动
 

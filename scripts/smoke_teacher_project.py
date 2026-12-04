@@ -271,7 +271,7 @@ def verify_campus(base: str) -> dict:
     assert len(map_points["points"]) >= 10 and all(not point["entranceVerified"] for point in map_points["points"])
     assert call("/api/campus/catalog")["places"] == catalog["places"]
     new()
-    campus_choice = ask("怎么跨校区借书")
+    campus_choice = ask("本部的书能跨校区借吗")
     assert campus_choice["sceneAction"]["type"] == "RETURN_STAGE" and len(campus_choice["choices"]) == 4
     assert state["placeId"] is None and not state.get("position")
     pick_tongzhou = next(choice["message"] for choice in campus_choice["choices"] if "通州" in choice["label"])
@@ -280,6 +280,11 @@ def verify_campus(base: str) -> dict:
     assert loan["sceneAction"]["placeIds"] == ["tongzhou-jixue-service-desk"]
     assert "到馆通知" in loan["reply"] and state["campusId"] == "tongzhou"
     assert not state.get("position")
+    assert "起点" in ask("带我过去")["reply"]
+    loan_route = ask("我到了平乐园第四教学楼")
+    assert loan_route["sceneAction"]["type"] == "SHOW_ROUTE"
+    assert loan_route["sceneAction"]["placeIds"] == ["tongzhou-jixue-service-desk"]
+    assert state["position"]["placeId"] == "pingleyuan-fourth-teaching"
     new()
     classroom = ask("通２教205在哪")
     assert classroom["sceneAction"]["placeIds"] == ["tongzhou-second-teaching"] and "教务系统" in classroom["reply"]

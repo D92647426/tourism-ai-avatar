@@ -17,10 +17,12 @@
 - 通州学生食堂、体育馆分别沿用采购与迎新来源。自助打印和生活超市已查到 2026 年项目资料，设备楼层、营业时间及一般访客使用条件等待现场或有效公告。2025 年超市招租仅留作历史资料。[食堂中标](https://www.bjut.edu.cn/info/1119/3961.htm) [体育馆迎新](https://cmt.bjut.edu.cn/info/1101/1934.htm) [自助打印中标](https://www.bjut.edu.cn/info/1119/9388.htm) [学生超市招租](https://www.bjut.edu.cn/info/1119/9306.htm)
 - 管庄已有教师公寓等物业用途证据。琉璃井有既往供暖改造记录，惠新东街已核对校址。三处可供访客使用的校门、教学餐饮运动和办事点资料仍待确认。[管庄物业公告](https://www.bjut.edu.cn/info/1119/9189.htm) [琉璃井改造工作要点](https://xxgk.bjut.edu.cn/info/1012/1663.htm) [学校简介](https://www.bjut.edu.cn/xxgk/xxjj1.htm)
 
+更新部署时，打包目录随 JAR 更新。使用已发布自定义目录的部署，先导出当前资料，再把新增地点和事项按编号合入草稿、核验来源和关联后发布。[打包资料](../src/main/resources/campus/catalog.json#L1) [目录读取](../src/main/java/com/guide/campus/CampusCatalog.java#L34)
+
 ## 课堂复现
 
 1. 在校园页问“本部的书能跨校区借吗”，选择“在通州校区取还书”。查看汲学馆服务台、到馆通知与携卡要求，继续询问路线时以独立的位置快照作为起点。
 2. 新对话输入“通２教205在哪”。燕小北展示通州第二教学楼以及教务系统来源，实际楼内教室按当次安排核对。
 3. 新对话输入“我是访客，通州耕园馆开放到几点”。显示耕园馆日常时段、馆方申请与单独的入校核验提示。
 
-[实际业务回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102) [部署验收](../scripts/smoke_teacher_project.py#L273) [选校区截图](screenshots/issue-60-campus-choice.png)
+[实际业务回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102) [部署验收](../scripts/smoke_teacher_project.py#L273) [选校区截图](screenshots/issue-60-campus-choice.png) [通州办理页截图](screenshots/issue-60-tongzhou-pickup.png)

@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.text.Normalizer;
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -14,11 +12,12 @@ import java.util.regex.Pattern;
 /** REQ-054/055: deterministic catalog-backed answers, including offline campus disambiguation. */
 final class CampusLocalAnswers {
     private static final String CURRENT_DECLARATION = "(?s)(?:^|.*[，,。！？!?\\n])\\s*我";
+    private static final String PRESENT_ARRIVAL = "(?:已经|现在)?(?:在|到了|到达|进入|进了)\\s*";
     private static final String OUTSIDE_PLACE = "\\s*的?\\s*(?:外|门口|门外|附近|周边|旁边)";
     private static final String INTERCAMPUS_LOAN = "library-intercampus-loan";
     private static final String LIBRARY_ENTRY_SOURCE = "https://lib.bjut.edu.cn/info/1147/1005.htm";
     private static final Pattern TONGZHOU_TEACHING_CODE = Pattern.compile("通(?:汲学楼|[一二三四0-9]+教)");
-    private static final Pattern ORIGIN_DECLARATION = Pattern.compile("^我(?:现在|已经)?在\\s*");
+    private static final Pattern ORIGIN_DECLARATION = Pattern.compile("^我" + PRESENT_ARRIVAL);
     private final CampusCatalog catalog;
     private final ObjectMapper mapper = new ObjectMapper();
     CampusLocalAnswers(CampusCatalog catalog) { this.catalog = catalog; }
@@ -42,20 +41,24 @@ final class CampusLocalAnswers {
             }
             if (selectingLoanCampus) context.remove("taskId");
         }
-        boolean declaredOrigin = requestedTask.isEmpty() && confirmIntercampusRouteOrigin(message, context);
+        if (requestedTask.isEmpty() && context.path("routePending").asBoolean()) {
+            ObjectNode destination = catalog.place(context.path("placeId").asText());
+            if (destination != null && confirmIntercampusRouteOrigin(message, context)) {
+                return previewRoute(turn, context, destination);
+            }
+        }
         boolean hasCampusName = false;
-        if (!declaredOrigin) {
-            for (JsonNode campus : catalog.snapshot().path("campuses")) {
-                for (JsonNode alias : campus.path("aliases")) {
-                    if (message.contains(alias.asText())) {
-                        selectCampus(context, campus.path("id").asText());
-                        hasCampusName = true;
-                    }
+        for (JsonNode campus : catalog.snapshot().path("campuses")) {
+            for (JsonNode alias : campus.path("aliases")) {
+                if (message.contains(alias.asText())) {
+                    if (!campus.path("id").equals(context.path("campusId"))) context.putNull("placeId");
+                    context.put("campusId", campus.path("id").asText());
+                    hasCampusName = true;
                 }
             }
         }
-        String normalized = Normalizer.normalize(message, Normalizer.Form.NFKC);
-        if (!declaredOrigin && !hasCampusName && TONGZHOU_TEACHING_CODE.matcher(normalized).find()
+        String normalized = normalizeBuildingCode(message);
+        if (!hasCampusName && TONGZHOU_TEACHING_CODE.matcher(normalized).find()
                 && mentionedPlace(normalized, "tongzhou") != null) {
             selectCampus(context, "tongzhou");
         }
@@ -78,10 +81,9 @@ final class CampusLocalAnswers {
             choice(choices, "自定义", "", "custom");
             return turn;
         }
-        ObjectNode mentioned = declaredOrigin ? null : mentionedPlace(
-                Normalizer.normalize(message, Normalizer.Form.NFKC), context.path("campusId").asText());
-        boolean arrival = confirmedArrival(request.path("message").asText(), mentioned);
-        boolean departure = confirmedDeparture(request.path("message").asText(), mentioned, context);
+        ObjectNode mentioned = mentionedPlace(normalizeBuildingCode(message), context.path("campusId").asText());
+        boolean arrival = confirmedArrival(normalized, mentioned);
+        boolean departure = confirmedDeparture(normalized, mentioned, context);
         if (departure) context.putNull("position");
         if (arrival && mentioned != null) {
             rememberPosition(context, mentioned);
@@ -121,8 +123,11 @@ final class CampusLocalAnswers {
                 && message.matches(".*(吃什么|吃饭|午饭|晚饭|早饭|食堂|餐饮).*")) {
             return dining(context, turn);
         }
+        boolean namedStudyLocation = mentioned != null && "library-study".equals(taskId)
+                && "library".equals(mentioned.path("category").asText())
+                && message.contains(mentioned.path("name").asText());
         if (message.contains("带我过去") || message.contains("怎么走") || message.contains("导航")) {
-            if (!taskId.isEmpty()) serviceTask(context, base());
+            if (!taskId.isEmpty() && !namedStudyLocation) serviceTask(context, base());
             else if (mentioned != null && !arrival && !departure) {
                 context.put("placeId", mentioned.path("id").asText());
                 context.remove("taskId");
@@ -130,30 +135,10 @@ final class CampusLocalAnswers {
             context.put("routePending", true);
         }
         if (context.path("routePending").asBoolean()) {
-            String target = context.path("placeId").asText("");
-            ObjectNode destination = catalog.place(target);
-            if (destination != null) {
-                JsonNode position = context.path("position");
-                if (!CampusRequestValidation.hasRouteOrigin(position)) {
-                    reply(turn, "目的地仍是" + destination.path("name").asText() + "。请告诉我你现在在哪栋楼，或使用页面定位提供起点。");
-                } else {
-                    String origin;
-                    if (position.hasNonNull("placeId")) origin = catalog.place(position.path("placeId").asText()).path("name").asText();
-                    else origin = String.format(Locale.ROOT, "%s（WGS84 %.6f, %.6f）",
-                            context.path("simulated").asBoolean() ? "虚拟位置" : "当前位置",
-                            position.path("latitude").asDouble(), position.path("longitude").asDouble());
-                    reply(turn, "从" + origin
-                            + "前往" + destination.path("name").asText() + "。目的地地址为" + destination.path("address").asText()
-                            + "。当前预览包含地点和地址，入口坐标与步行路线待核验。");
-                    ((ObjectNode) turn.path("sceneAction")).put("type", "SHOW_ROUTE");
-                    ((ArrayNode) turn.path("sceneAction").path("placeIds")).add(target);
-                    context.remove("routePending");
-                }
-                finishChoices(turn);
-                return turn;
-            }
+            ObjectNode destination = catalog.place(context.path("placeId").asText());
+            if (destination != null) return previewRoute(turn, context, destination);
         }
-        if (mentioned != null && !arrival && !departure && taskId.isEmpty()) {
+        if (mentioned != null && !arrival && !departure && (taskId.isEmpty() || namedStudyLocation)) {
             context.put("placeId", mentioned.path("id").asText());
             context.remove("taskId");
             reply(turn, mentioned.path("summary").asText() + " " + mentioned.path("address").asText());
@@ -161,11 +146,7 @@ final class CampusLocalAnswers {
             ((ArrayNode) turn.path("sceneAction").path("placeIds")).add(mentioned.path("id").asText());
             reference(turn, mentioned.path("name").asText(), mentioned.path("sourceUrl").asText());
             if ("library".equals(mentioned.path("category").asText())) {
-                String entry = libraryEntryNotice(context.path("audience").asText());
-                if (!entry.isEmpty()) {
-                    reply(turn, turn.path("reply").asText() + " " + entry);
-                    reference(turn, "图书馆入馆须知", LIBRARY_ENTRY_SOURCE);
-                }
+                addLibraryEntryNotice(turn, mentioned, context);
                 reply(turn, turn.path("reply").asText() + " 你想安静学习、小组研讨、找书借还，还是用公共电脑查资料？");
                 libraryChoices((ArrayNode) turn.path("choices"));
             }
@@ -175,9 +156,36 @@ final class CampusLocalAnswers {
         return serviceTask(context, turn);
     }
 
+    /** REQ-061/068. Present the address of a catalog destination using the independently declared origin. */
+    private ObjectNode previewRoute(ObjectNode turn, ObjectNode context, ObjectNode destination) {
+        JsonNode position = context.path("position");
+        if (!CampusRequestValidation.hasRouteOrigin(position)) {
+            reply(turn, "目的地仍是" + destination.path("name").asText() + "。请告诉我你现在所在的校区和楼名，或使用页面定位提供起点。");
+        } else {
+            String origin;
+            if (position.hasNonNull("placeId")) origin = catalog.place(position.path("placeId").asText()).path("name").asText();
+            else origin = String.format(Locale.ROOT, "%s（WGS84 %.6f, %.6f）",
+                    context.path("simulated").asBoolean() ? "虚拟位置" : "当前位置",
+                    position.path("latitude").asDouble(), position.path("longitude").asDouble());
+            reply(turn, "从" + origin + "前往" + destination.path("name").asText()
+                    + "。目的地地址为" + destination.path("address").asText()
+                    + "。当前预览包含地点和地址，入口坐标与步行路线待核验。");
+            ((ObjectNode) turn.path("sceneAction")).put("type", "SHOW_ROUTE");
+            ((ArrayNode) turn.path("sceneAction").path("placeIds")).add(destination.path("id").asText());
+            context.remove("routePending");
+        }
+        addLibraryEntryNotice(turn, destination, context);
+        finishChoices(turn);
+        return turn;
+    }
+
     private void selectCampus(ObjectNode context, String campusId) {
         if (!campusId.equals(context.path("campusId").asText())) context.putNull("placeId");
         context.put("campusId", campusId);
+    }
+
+    private String normalizeBuildingCode(String message) {
+        return java.text.Normalizer.normalize(message, java.text.Normalizer.Form.NFKC);
     }
 
     private void rememberAudience(String message, ObjectNode context) {
@@ -187,11 +195,14 @@ final class CampusLocalAnswers {
         else if (message.contains("我是学生")) context.put("audience", "student");
     }
 
-    /** REQ-068: record the declared origin while preserving the chosen pickup point. */
+    /**
+     * REQ-068. Consume a current-place declaration while a loan route is waiting for its origin.
+     * The session retains its pickup desk. Ambiguous landmarks leave the origin unconfirmed.
+     * See docs/bjut_campus_sources_2026-12.md.
+     */
     private boolean confirmIntercampusRouteOrigin(String message, ObjectNode context) {
-        if (!INTERCAMPUS_LOAN.equals(context.path("taskId").asText()) || !context.path("routePending").asBoolean()
-                || hypothetical(message)) return false;
-        String input = message.trim();
+        if (!INTERCAMPUS_LOAN.equals(context.path("taskId").asText()) || hypothetical(message)) return false;
+        String input = normalizeBuildingCode(message).trim();
         Matcher declaration = ORIGIN_DECLARATION.matcher(input);
         if (!declaration.find()) return false;
         String location = input.substring(declaration.end());
@@ -200,12 +211,23 @@ final class CampusLocalAnswers {
                 String campusName = alias.asText();
                 if (!location.startsWith(campusName)) continue;
                 String landmark = location.substring(campusName.length()).replaceFirst("^(?:校区)?[\\s，,]*", "");
-                ObjectNode origin = mentionedPlace(landmark, campus.path("id").asText());
-                if (confirmedArrival("我在" + landmark, origin)) rememberPosition(context, origin);
+                confirmUniqueLoanOrigin(landmark, campus.path("id").asText(), context);
                 return true;
             }
         }
-        return false;
+        confirmUniqueLoanOrigin(location, null, context);
+        return true;
+    }
+
+    private void confirmUniqueLoanOrigin(String landmark, String campusId, ObjectNode context) {
+        if (landmark.isEmpty()) return;
+        ObjectNode match = null;
+        for (ObjectNode place : catalog.searchPlaces(landmark, campusId)) {
+            if (!confirmedArrival("我在" + landmark, place)) continue;
+            if (match != null) return;
+            match = place;
+        }
+        if (match != null) rememberPosition(context, match);
     }
 
     private void rememberPosition(ObjectNode context, ObjectNode place) {
@@ -213,7 +235,10 @@ final class CampusLocalAnswers {
                 .put("timestamp", System.currentTimeMillis()).put("source", "confirmed");
     }
 
-    /** REQ-068: a campus named as the book's source is distinct from the desk the reader chooses. */
+    /**
+     * REQ-068. Resolve an explicit pickup or return action against the campuses in the supplied task.
+     * Return null for an absent or ambiguous choice. See docs/bjut_campus_sources_2026-12.md.
+     */
     private ObjectNode loanCampus(ObjectNode task, String message, boolean awaitingChoice) {
         ObjectNode selected = null;
         for (JsonNode variant : task.path("variants")) {
@@ -244,10 +269,23 @@ final class CampusLocalAnswers {
         return "";
     }
 
+    private void addLibraryEntryNotice(ObjectNode turn, ObjectNode place, ObjectNode context) {
+        if (!"library".equals(place.path("category").asText())) return;
+        String entry = libraryEntryNotice(context.path("audience").asText());
+        if (entry.isEmpty()) return;
+        reply(turn, turn.path("reply").asText() + " " + entry);
+        reference(turn, "图书馆入馆须知", LIBRARY_ENTRY_SOURCE);
+    }
+
     static boolean awaitsLoanCampus(ObjectNode context) {
         return INTERCAMPUS_LOAN.equals(context.path("taskId").asText()) && !context.hasNonNull("placeId");
     }
 
+    /**
+     * REQ-068. Fill the turn from the loan task and the reader's selected campus, when present.
+     * Update the topic and destination in the session copy and preserve the physical origin.
+     * See docs/bjut_campus_sources_2026-12.md for the supported desks and audience rules.
+     */
     private ObjectNode intercampusLoan(ObjectNode turn, ObjectNode context, ObjectNode task, ObjectNode destination) {
         context.put("taskId", INTERCAMPUS_LOAN);
         context.putNull("placeId");
@@ -261,7 +299,7 @@ final class CampusLocalAnswers {
         }
         ((ObjectNode) turn.path("sceneAction")).put("type", "RETURN_STAGE");
         ArrayNode choices = (ArrayNode) turn.path("choices");
-        Set<String> offered = new HashSet<>();
+        Set<String> offered = new java.util.HashSet<>();
         for (JsonNode variant : task.path("variants")) {
             String campusId = variant.path("campusId").asText();
             ObjectNode campus = catalog.campus(campusId);
@@ -280,6 +318,12 @@ final class CampusLocalAnswers {
         }
         finishChoices(turn);
         return turn;
+    }
+
+    static boolean isAuthoritativeLibraryTurn(ObjectNode context, JsonNode action) {
+        String task = action.path("taskId").asText();
+        return awaitsLoanCampus(context) || INTERCAMPUS_LOAN.equals(task) || "library-card-function".equals(task)
+                || (INTERCAMPUS_LOAN.equals(context.path("taskId").asText()) && "SHOW_ROUTE".equals(action.path("type").asText()));
     }
 
     /** REQ-055: commit only the validated final resource intent. Utility scenes preserve ongoing business. */
@@ -447,7 +491,12 @@ final class CampusLocalAnswers {
                 }
             }
         }
-        if (INTERCAMPUS_LOAN.equals(best) || "library-card-function".equals(best)) return best;
+        if (INTERCAMPUS_LOAN.equals(best)) return best;
+        boolean physicalReplacement = message.contains("实体") && message.matches("(?s).*(?:补办|补卡).*");
+        boolean libraryFunction = message.contains("图书馆") && message.matches("(?s).*(?:借阅功能|借阅权限|图书馆的?功能).*")
+                && message.matches("(?s).*(?:开通|激活|挂失).*");
+        if (!physicalReplacement && ("library-card-function".equals(best)
+                || (libraryFunction && catalog.task("library-card-function") != null))) return "library-card-function";
         if (message.contains("校园卡") || message.contains("补卡") || message.contains("一卡通")) return "campus-card";
         boolean crossCampus = message.contains("跨校区") || (message.contains("通州")
                 && (message.contains("本部") || message.contains("平乐园")));

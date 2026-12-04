@@ -104,9 +104,13 @@
         function place(id) { return catalog.places.find(function (p) { return p.id === id; }); }
         function photoFor(p) { return catalog.assets.find(function (a) { return a.placeId === p.id && a.kind === 'photo'; }); }
         function liveMap(campus, targetPlaceId) {
+            var environment = options.getEnvironment ? options.getEnvironment() || {} : {};
+            if (targetPlaceId && !campus.mapPreview && !(root.CampusMap && root.CampusMap.coordinates(environment.position))) {
+                return element('p', '该校区校内底图待补充。', 'scene-meta');
+            }
             if (!root.L || !root.CampusMap) return mapPanel(campus);
             var view = CampusMap.create({campus:campus,catalog:catalog,targetPlaceId:targetPlaceId,
-                environment:options.getEnvironment ? options.getEnvironment() : {},onChoice:options.onChoice});
+                environment:environment,onChoice:options.onChoice});
             mapViews.push(view); return view.element;
         }
         function clearMaps() { mapViews.forEach(function (view) { view.destroy(); }); mapViews = []; }
@@ -159,11 +163,7 @@
                 var plan = element('img', null, 'floorplan'); plan.src = floor.path; plan.alt = floor.alt; plan.loading = 'lazy'; full.appendChild(plan); layout.appendChild(full);
                 layout.appendChild(link('图书馆官方布局', floor.sourceUrl)); area.appendChild(layout);
             }
-            if (campus && (campus.mapPreview || (route && CampusMap.coordinates(context.position)))) {
-                area.appendChild(liveMap(campus, p.id));
-            } else if (campus) {
-                area.appendChild(element('p', '该校区校内底图待补充。', 'scene-meta'));
-            }
+            if (campus) area.appendChild(liveMap(campus,p.id));
             var actions = element('div', null, 'scene-actions');
             var keyword = '北京工业大学 ' + (campus ? campus.name : '') + ' ' + p.name + ' ' + p.address;
             actions.appendChild(link('在高德搜索这个地点', 'https://uri.amap.com/search?keyword=' + encodeURIComponent(keyword) + '&city=' + encodeURIComponent('北京') + '&view=map&src=bjut-campus-demo'));
