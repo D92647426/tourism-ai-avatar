@@ -170,6 +170,10 @@ REQ-055最终复审补齐显式导航换目标和模型最终意图协调，餐�
 
 REQ-055限定复审补齐无关地点照片切换后的导航闭环。同业务地点及已知馆内分区的父馆照片按实际关联保留业务，显式无关照片建立新目标。[照片目标切换](../src/test/java/com/guide/campus/CampusAssistantTest.java#L176)、[模型增强与导航](../src/test/java/com/guide/campus/CampusModelHttpTest.java#L242)
 
+## REQ-068 跨校区取还书与通州地点
+
+对应 [#60](https://github.com/D92647426/tourism-ai-avatar/issues/60) 首批资料。离线识别教务系统楼号，区分图书馆、教学楼和服务台。跨校区取还书先确认取还校区，再按所选校区显示服务台、步骤与来源。访客和校友继续核对入馆与借阅条件。取还选择不覆盖实际位置。实体一卡通与借阅功能挂失各用自身的办理依据。[资料核对](bjut_campus_sources_2026-12.md#L1) [事项逻辑](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L251) [回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102)
+
 ## REQ-060 校园场景自然转场
 
 对应 [#65](https://github.com/D92647426/tourism-ai-avatar/issues/65)。地点、办事、饮食、地图、天气及返回舞台使用柔和淡出、照片裁切和文字渐显，人物位置随场景平滑调整。图片预加载后的双图层交叉淡入、回复及4～6项建议的分层浮现共同完成呈现。手机为角落人物及状态预留标题区高度。

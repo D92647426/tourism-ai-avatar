@@ -6,6 +6,10 @@
 
 整合 PR [#27](https://github.com/D92647426/tourism-ai-avatar/pull/27) 已合入 main（ed420be），下列第一轮功能议题均已合并关闭。#14 后续由 PR #28 合入 main（f19098b）。
 
+## 2026-12-05 其他校区资料首批
+
+[#60](https://github.com/D92647426/tourism-ai-avatar/issues/60) 已补录通州教学楼、汲学馆服务台及两馆时段，支持本部与通州自选取还校区，关联PR等待评审。议题继续跟进管庄、琉璃井、惠新东街内部地点及现行访客安排。 [核验与演示步骤](bjut_campus_sources_2026-12.md#L1)
+
 ## 已合并议题清单
 
 | 议题 | 内容 | PR | 本轮状态 |

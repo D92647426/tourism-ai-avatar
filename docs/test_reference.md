@@ -334,6 +334,10 @@ TEST-061新增6项Java测试，覆盖[本地多种位置来源与缺起点](../s
 
 2026年11月16日完整本机验收Java318、Node356、地图数据15、既有数据44、voice3全部通过，文档与结构校验通过，隔离JAR的旧景区和校园HTTP通过。运行包与工作区9份页面、脚本、样式及地图数据逐字节一致。实际Chromium通过桌面1440×1000、手机390×844、短横屏844×390、减少动态效果、原生时间输入、地图点击、地点及坐标起点路线、午间邀约、坐标极值、跨校区及退出复验，错误记录为空。手机为视口模拟，真实GPS及移动设备继续按手册验收。地图数据15项加入[CI工作流](../.github/workflows/checks.yml#L34)。
 
+## TEST-068 跨校区借还和通州查询
+
+执行 `mvn -Dtest=CampusAssistantTest,CampusCatalogTest,CampusModelHttpTest test` 及 `python scripts/smoke_teacher_project.py --jar target/ai-guide-1.0.0.jar`。预期跨校区提问先给两处取还选项，选择后保持原物理位置，单独解析本部与通州的教务或服务点，并保留访客申请、来源与借阅权限提示。通州补实体卡地点仍为空。若测试失败，核对原问题中的取还目标、校园会话上下文及目录条目来源。[本地会话回归](../src/test/java/com/guide/campus/CampusAssistantTest.java#L102) [JAR 场景回归](../scripts/smoke_teacher_project.py#L271)
+
 ## TEST-062 可动燕小北与语音联动
 
 REQ-062 的10项[人物入口回归](../tests/frontend/campus-avatar.test.js#L1)和2项[媒体观察器回归](../tests/frontend/local-speech.test.js#L1)执行 `node --test tests/frontend/campus-avatar.test.js tests/frontend/local-speech.test.js`。预期模型加载、双向视线与回正、真实播报开始、停止和旧回调隔离、暂停恢复和自然结束、馆内静音、新对话、减少动态效果、隐藏暂停、销毁、WebGL静态降级及实际音量口型均通过。失败先核对生命周期事件和模型数据，再核对 AudioContext 解锁与媒体资源。

@@ -89,7 +89,7 @@ def verify_campus(base: str) -> dict:
     headers = {csrf["headerName"]: csrf["token"]}
     state = call("/api/campus/context")
     catalog = call("/api/campus/catalog")
-    assert len(catalog["campuses"]) == 5 and len(catalog["places"]) == 26
+    assert len(catalog["campuses"]) == 5 and len(catalog["places"]) == 32
     assert state["contextRevision"] == 0 and state["timezone"] == "Asia/Shanghai"
     assert state["serverTime"] and state["placeId"] is None
 
@@ -270,18 +270,38 @@ def verify_campus(base: str) -> dict:
     assert map_features["metadata"]["coordinateSystem"] == "WGS84" and map_features["metadata"]["license"] == "ODbL-1.0"
     assert len(map_points["points"]) >= 10 and all(not point["entranceVerified"] for point in map_points["points"])
     assert call("/api/campus/catalog")["places"] == catalog["places"]
+    new()
+    campus_choice = ask("怎么跨校区借书")
+    assert campus_choice["sceneAction"]["type"] == "RETURN_STAGE" and len(campus_choice["choices"]) == 4
+    assert state["placeId"] is None and not state.get("position")
+    pick_tongzhou = next(choice["message"] for choice in campus_choice["choices"] if "通州" in choice["label"])
+    loan = ask(pick_tongzhou)
+    assert loan["sceneAction"]["taskId"] == "library-intercampus-loan"
+    assert loan["sceneAction"]["placeIds"] == ["tongzhou-jixue-service-desk"]
+    assert "到馆通知" in loan["reply"] and state["campusId"] == "tongzhou"
+    assert not state.get("position")
+    new()
+    classroom = ask("通２教205在哪")
+    assert classroom["sceneAction"]["placeIds"] == ["tongzhou-second-teaching"] and "教务系统" in classroom["reply"]
+    second_teaching = next(place for place in catalog["places"] if place["id"] == "tongzhou-second-teaching")
+    assert second_teaching["coordinateStatus"] == "unverified" and second_teaching["coordinates"] is None
+    new()
+    visitor = ask("我是访客，通州耕园馆开放到几点")
+    assert "提前" in visitor["reply"] and "8:00–21:00" in visitor["reply"]
+    assert any(ref["url"] == "https://lib.bjut.edu.cn/info/1147/1005.htm" for ref in visitor["references"])
     for asset in catalog["assets"]:
         content = fetch(base + asset["path"])
         image = (content.startswith(b"\x89PNG\r\n\x1a\n") or content.startswith(b"\xff\xd8\xff")
                  or content.startswith((b"GIF87a", b"GIF89a"))
                  or content.startswith(b"RIFF") and content[8:12] == b"WEBP")
         assert image, (asset["id"], "Image magic does not match a common raster format.")
-    return {"campus_count": 5, "place_count": 26, "asset_count": 8,
+    return {"campus_count": len(catalog["campuses"]), "place_count": len(catalog["places"]), "asset_count": len(catalog["assets"]),
             "checks": ["campus_csrf", "campus_replay", "campus_400_409", "campus_cookie_isolation",
                        "campus_card_route", "campus_unknown_gym", "campus_library_visitor_sources",
                        "campus_interior_exterior", "campus_dining_choice", "campus_simulation_exit",
                        "campus_cancel_new", "campus_weather_invalid", "campus_http_assets",
-                       "campus_coordinate_origin", "campus_offline_map_assets", "campus_v8_outfit_assets"]}
+                       "campus_coordinate_origin", "campus_offline_map_assets", "campus_v8_outfit_assets",
+                       "campus_intercampus_loan", "campus_teaching_code", "campus_gengyuan_visitor"]}
 
 
 def verify(jar: Path, java: str, port: int, timeout: float) -> dict:

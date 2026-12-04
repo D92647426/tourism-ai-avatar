@@ -99,6 +99,107 @@ class CampusAssistantTest {
         assertEquals("library-computer", followup.path("sceneAction").path("taskId").asText());
     }
 
+    @Test void intercampusLoanWaitsForPickupChoiceAndKeepsThePhysicalOrigin() {
+        ask("平乐园校区");
+        ObjectNode origin = ask("我在四教").path("context").path("position").deepCopy();
+        ObjectNode options = ask("跨校区借书，怎么借通州的书？");
+        assertEquals("RETURN_STAGE", options.path("sceneAction").path("type").asText());
+        assertEquals(4, options.path("choices").size());
+        assertTrue(options.path("reply").asText().contains("取还书"));
+        assertFalse(options.path("context").hasNonNull("placeId"));
+        assertEquals(origin, options.path("context").path("position"));
+        assertEquals("pingleyuan", options.path("context").path("campusId").asText());
+
+        String choice = options.path("choices").findValuesAsText("message").stream()
+                .filter(message -> message.contains("通州")).findFirst().orElseThrow(AssertionError::new);
+        ObjectNode pickup = ask(choice);
+        assertEquals("SHOW_SERVICE_TASK", pickup.path("sceneAction").path("type").asText());
+        assertEquals("library-intercampus-loan", pickup.path("sceneAction").path("taskId").asText());
+        assertEquals("tongzhou-jixue-service-desk", pickup.path("context").path("placeId").asText());
+        assertEquals(origin, pickup.path("context").path("position"));
+        assertTrue(pickup.path("reply").asText().contains("到馆通知"));
+        assertTrue(pickup.path("references").findValuesAsText("url")
+                .contains("https://lib.bjut.edu.cn/fw/jyfw/bb_tzxqhj.htm"));
+
+        ObjectNode route = ask("带我过去");
+        assertEquals("SHOW_ROUTE", route.path("sceneAction").path("type").asText());
+        assertEquals("tongzhou-jixue-service-desk", route.path("sceneAction").path("placeIds").path(0).asText());
+        assertTrue(route.path("reply").asText().contains("待核验"));
+    }
+
+    @Test void explicitReturnCampusIsNotMistakenForTheCampusThatOwnsTheBook() {
+        ObjectNode answer = ask("通州借的书可以在校本部还书吗");
+        assertEquals("library-intercampus-loan", answer.path("sceneAction").path("taskId").asText());
+        assertEquals("pingleyuan-library-service-desk", answer.path("context").path("placeId").asText());
+        assertEquals("pingleyuan", answer.path("context").path("campusId").asText());
+        assertFalse(answer.path("context").hasNonNull("position"));
+    }
+
+    @Test void namingTheStartingCampusAfterChoosingPickupKeepsTheDestination() {
+        ask("本部的书能跨校区借吗");
+        ask("通州校区");
+        ObjectNode waiting = ask("带我过去");
+        assertTrue(waiting.path("context").path("routePending").asBoolean());
+        assertEquals("tongzhou-jixue-service-desk", waiting.path("context").path("placeId").asText());
+        ObjectNode stillWaiting = ask("我在本部");
+        assertTrue(stillWaiting.path("context").path("routePending").asBoolean());
+        assertFalse(stillWaiting.path("context").hasNonNull("position"));
+        ObjectNode route = ask("我在平乐园第四教学楼");
+        assertEquals("SHOW_ROUTE", route.path("sceneAction").path("type").asText());
+        assertEquals("tongzhou-jixue-service-desk", route.path("sceneAction").path("placeIds").path(0).asText());
+        assertEquals("pingleyuan-fourth-teaching", route.path("context").path("position").path("placeId").asText());
+        assertEquals("tongzhou", route.path("context").path("campusId").asText());
+    }
+
+    @Test void aVisitorGetsEntryPrerequisitesBeforeAnyIntercampusLoanDestination() {
+        ObjectNode answer = ask("我是访客，跨校区借书想在通州取书");
+        assertTrue(answer.path("reply").asText().contains("提前"));
+        assertTrue(answer.path("reply").asText().contains("借阅权限"));
+        assertFalse(answer.path("context").hasNonNull("placeId"));
+        assertTrue(answer.path("sceneAction").path("placeIds").isEmpty());
+        assertTrue(answer.path("references").findValuesAsText("url")
+                .contains("https://lib.bjut.edu.cn/info/1147/1005.htm"));
+    }
+
+    @Test void visitorCanCheckGengyuanWithoutBeingSentToTheOtherBranch() {
+        ObjectNode answer = ask("我是访客，通州耕园馆开放到几点");
+        assertEquals("SHOW_PLACE", answer.path("sceneAction").path("type").asText());
+        assertEquals("tongzhou-gengyuan-library", answer.path("sceneAction").path("placeIds").path(0).asText());
+        assertTrue(answer.path("reply").asText().contains("8:00–21:00"));
+        assertTrue(answer.path("reply").asText().contains("提前"));
+        assertTrue(answer.path("reply").asText().contains("入校条件请另行确认"));
+        assertTrue(answer.path("references").findValuesAsText("url")
+                .contains("https://lib.bjut.edu.cn/info/1147/1005.htm"));
+    }
+
+    @Test void ambiguousLoanAlternativesAndNegativePickupDoNotChooseAWrongCampus() {
+        ObjectNode options = ask("跨校区借书，是在本部取书还是在通州取书");
+        assertFalse(options.path("context").hasNonNull("placeId"));
+        assertEquals(4, options.path("choices").size());
+        assertFalse(ask("我不想在通州取书").path("context").hasNonNull("placeId"));
+        ObjectNode picked = ask("跨校区借书，在本部取书");
+        assertEquals("pingleyuan-library-service-desk", picked.path("context").path("placeId").asText());
+    }
+
+    @Test void knowsTheTongzhouTeachingCodeAndUsesATeachingBuildingRatherThanALibrary() {
+        ObjectNode answer = ask("通２教205在哪");
+        assertEquals("SHOW_PLACE", answer.path("sceneAction").path("type").asText());
+        assertEquals("tongzhou-second-teaching", answer.path("context").path("placeId").asText());
+        assertEquals("tongzhou", answer.path("context").path("campusId").asText());
+        assertFalse(answer.path("context").hasNonNull("position"));
+        assertTrue(answer.path("reply").asText().contains("教务系统"));
+    }
+
+    @Test void separatesLibraryCardFunctionFromPhysicalCampusCardReplacement() {
+        ObjectNode library = ask("通州怎么挂失一卡通图书馆功能");
+        assertEquals("library-card-function", library.path("sceneAction").path("taskId").asText());
+        assertEquals("tongzhou-jixue-service-desk", library.path("context").path("placeId").asText());
+        assertTrue(library.path("reply").asText().contains("16:30"));
+        ObjectNode replacement = ask("实体校园卡丢了，通州怎么补卡");
+        assertEquals("campus-card", replacement.path("sceneAction").path("taskId").asText());
+        assertFalse(replacement.path("context").hasNonNull("placeId"));
+    }
+
     @Test void explicitNavigationResolvesNewDestinationAndTaskBeforeRouting() {
         ask("平乐园补卡");
         ask("我在四教");

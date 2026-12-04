@@ -159,7 +159,11 @@
                 var plan = element('img', null, 'floorplan'); plan.src = floor.path; plan.alt = floor.alt; plan.loading = 'lazy'; full.appendChild(plan); layout.appendChild(full);
                 layout.appendChild(link('图书馆官方布局', floor.sourceUrl)); area.appendChild(layout);
             }
-            if (campus) area.appendChild(liveMap(campus,p.id));
+            if (campus && (campus.mapPreview || (route && CampusMap.coordinates(context.position)))) {
+                area.appendChild(liveMap(campus, p.id));
+            } else if (campus) {
+                area.appendChild(element('p', '该校区校内底图待补充。', 'scene-meta'));
+            }
             var actions = element('div', null, 'scene-actions');
             var keyword = '北京工业大学 ' + (campus ? campus.name : '') + ' ' + p.name + ' ' + p.address;
             actions.appendChild(link('在高德搜索这个地点', 'https://uri.amap.com/search?keyword=' + encodeURIComponent(keyword) + '&city=' + encodeURIComponent('北京') + '&view=map&src=bjut-campus-demo'));
