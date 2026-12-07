@@ -22,6 +22,8 @@ class FakeCloud:
         self.fail_tts = False
         self.citations = None
         self.spoken = []
+        self.last_question = None
+        self.reply_override = None
 
     def embed(self, texts):
         if self.fail_embedding:
@@ -32,6 +34,7 @@ class FakeCloud:
         if user == "检查连接":
             return {"ok": True}
         request = json.loads(user)
+        self.last_question = request
         question = request["question"]
         if "排序" in question:
             return {"status": "out_of_scope"}
@@ -39,7 +42,7 @@ class FakeCloud:
             return {"status": "no_answer"}
         return {
             "status": "answered",
-            "reply": "沿步道可以到达花园。",
+            "reply": self.reply_override if self.reply_override is not None else request["evidence"][0]["text"],
             "cited_chunk_ids": self.citations if self.citations is not None else [request["evidence"][0]["id"]],
         }
 
@@ -199,6 +202,23 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(unrelated.json()["sources"], [])
         self.cloud.citations = ["made-up-id"]
         self.assertEqual(self.ask("从展亭怎么去花园？").json()["status"], "no_answer")
+
+    def test_voice_question_gets_current_point_and_only_answers_with_source_text(self):
+        point = self.create_point()
+        self.write_narration(point, "欢迎来到示例展亭。")
+        self.assertEqual(self.set_published(point, True).status_code, 200)
+        self.write_document(body="从示例展亭出发，沿右侧步道可以到达花园。", point_ids=[point])
+        answer = self.ask("从市立展亭怎么去花园？", point_id=point).json()
+        self.assertEqual(answer["status"], "answered")
+        self.assertEqual(self.cloud.last_question.get("current_point"), "示例展亭")
+        self.assertEqual(answer["reply"], "从示例展亭出发，沿右侧步道可以到达花园。")
+
+    def test_rag_rejects_model_claims_missing_from_the_cited_passage(self):
+        self.write_document()
+        self.cloud.reply_override = "从市立展亭出发，走免费接驳车即可到达花园。"
+        answer = self.ask("从展亭怎么去花园？").json()
+        self.assertEqual(answer["status"], "no_answer")
+        self.assertEqual(answer["sources"], [])
 
     def test_document_replacement_is_atomic_and_deletion_updates_retrieval(self):
         document = self.write_document()

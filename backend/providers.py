@@ -14,6 +14,8 @@ import httpx2
 _JSON_LIMIT = 2 * 1024**2
 _WAV_LIMIT = 32 * 1024**2
 _TIMEOUT = httpx2.Timeout(45.0, connect=5.0, pool=5.0)
+# Some speech providers use streaming sizes even for a completed download.
+_WAV_PLACEHOLDER_SIZES = {0xFFFFFFFF: 0xFFFFFFFF, 0x7FFFFFBF: 0x7FFFFF9B}
 
 
 def _omit_signed_url_log(record: logging.LogRecord) -> bool:
@@ -71,16 +73,18 @@ def _text_result(body: dict, capability: str, chat: bool = True) -> str:
 
 
 def _validate_wav(raw: bytes) -> bytes:
-    # A WAV written to a non-seekable stream can use unknown RIFF/data sizes.
-    if raw[:12] == b"RIFF\xff\xff\xff\xffWAVE":
+    riff_size = int.from_bytes(raw[4:8], "little")
+    data_placeholder = _WAV_PLACEHOLDER_SIZES.get(riff_size)
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE" and data_placeholder is not None:
         offset = 12
         while offset + 8 <= len(raw):
             size = int.from_bytes(raw[offset + 4 : offset + 8], "little")
-            if raw[offset : offset + 4] == b"data" and size == 0xFFFFFFFF:
-                headers = bytearray(raw[: offset + 8])
-                struct.pack_into("<I", headers, 4, len(raw) - 8)
-                struct.pack_into("<I", headers, offset + 4, len(raw) - len(headers))
-                raw = bytes(headers) + raw[offset + 8 :]
+            if raw[offset : offset + 4] == b"data":
+                if size == data_placeholder:
+                    headers = bytearray(raw[: offset + 8])
+                    struct.pack_into("<I", headers, 4, len(raw) - 8)
+                    struct.pack_into("<I", headers, offset + 4, len(raw) - len(headers))
+                    raw = bytes(headers) + raw[offset + 8 :]
                 break
             offset += 8 + size + size % 2
     try:

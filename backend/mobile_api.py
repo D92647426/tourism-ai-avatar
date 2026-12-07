@@ -102,8 +102,7 @@ def mobile_router(guide: Guide, knowledge: Knowledge, cloud: CloudProviders) -> 
 
     @router.post("/chat", operation_id="askGuide")
     def chat(question: ChatInput) -> dict:
-        if question.point_id:
-            guide.public_narration(question.point_id)
-        return ask(cloud, knowledge, question.message, question.point_id)
+        point_name = guide.public_point_name(question.point_id) if question.point_id else None
+        return ask(cloud, knowledge, question.message, question.point_id, point_name)
 
     return router

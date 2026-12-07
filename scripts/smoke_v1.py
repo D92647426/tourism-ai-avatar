@@ -11,7 +11,6 @@ from uuid import uuid4
 
 
 MOBILE = "/api/v1/mobile"
-SAMPLE = Path(__file__).resolve().parents[1] / "backend" / "data" / "voice-probe.wav"
 
 
 def request(base_url: str, path: str, *, payload: dict | None = None, audio: bytes | None = None) -> bytes:
@@ -50,7 +49,7 @@ def verify_wav(data: bytes) -> None:
         require(wav.getnframes() > 0 and bool(wav.readframes(1)), "语音接口返回了空的 WAV 音频。")
 
 
-def smoke(base_url: str, sample: Path) -> None:
+def smoke(base_url: str, sample: Path | None) -> None:
     require(json.loads(request(base_url, "/healthz"))["status"] == "ok", "健康检查失败。")
     location = {"latitude": 39.8754, "longitude": 116.4753, "coordinate_system": "WGS84", "accuracy_m": 10}
     match = json.loads(request(base_url, MOBILE + "/geofences/match", payload=location))
@@ -60,7 +59,12 @@ def smoke(base_url: str, sample: Path) -> None:
     verify_wav(request(base_url, narration["audio_url"]))
     print("定点讲解通过，云 TTS 返回可读 WAV。")
 
-    transcript = json.loads(request(base_url, MOBILE + "/speech/transcriptions", audio=sample.read_bytes()))["text"]
+    if sample is None:
+        recording = request(base_url, MOBILE + "/speech/synthesize", payload={"text": "从示例展亭怎么去花园？"})
+        verify_wav(recording)
+    else:
+        recording = sample.read_bytes()
+    transcript = json.loads(request(base_url, MOBILE + "/speech/transcriptions", audio=recording))["text"]
     require(bool(transcript.strip()), "云 ASR 未识别出文本。")
     answer = json.loads(request(base_url, MOBILE + "/chat", payload={"message": transcript, "point_id": point}))
     require(answer["status"] == "answered" and bool(answer["sources"]), "录音问题没有取得带出处的回答。")
@@ -76,7 +80,7 @@ def smoke(base_url: str, sample: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="验收预置数字人导览场景。运行会使用已配置的云 API。")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000", help="服务端地址")
-    parser.add_argument("--recording", type=Path, default=SAMPLE, help="询问展亭到花园路线的 WAV、M4A 或 WebM 文件")
+    parser.add_argument("--recording", type=Path, help="询问展亭到花园路线的 WAV、M4A 或 WebM。省略时使用云 TTS 合成测试问题。")
     options = parser.parse_args()
     try:
         smoke(options.base_url.rstrip("/"), options.recording)

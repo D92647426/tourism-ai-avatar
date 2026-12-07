@@ -179,12 +179,15 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(ctx.exception.kind, "invalid_response")
 
     def test_streamed_wav_has_usable_final_header(self):
-        source = bytearray(wav())
-        source[4:8] = source[40:44] = b"\xff" * 4
-        result = models(
-            lambda _: httpx2.Response(200, content=bytes(source)), tts="openai_audio"
-        ).synthesize("hi")
-        self.assertEqual(result, wav())
+        for riff_size, data_size in ((0xFFFFFFFF, 0xFFFFFFFF), (0x7FFFFFBF, 0x7FFFFF9B)):
+            with self.subTest(riff_size=riff_size):
+                source = bytearray(wav())
+                source[4:8] = riff_size.to_bytes(4, "little")
+                source[40:44] = data_size.to_bytes(4, "little")
+                result = models(
+                    lambda _: httpx2.Response(200, content=bytes(source)), tts="openai_audio"
+                ).synthesize("hi")
+                self.assertEqual(result, wav())
 
     def test_reject_tts_url_outside_provider(self):
         def handle(r):

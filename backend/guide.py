@@ -20,9 +20,7 @@ def _distance_m(fix: Location, point: sqlite3.Row) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(min(1.0, max(0.0, haversine))))
 
 
-def _narration(row: sqlite3.Row) -> dict | None:
-    if row["narration_title"] is None:
-        return None
+def _narration(row: sqlite3.Row) -> dict:
     return {
         "point_id": row["id"], "title": row["narration_title"],
         "text": row["narration_text"], "motion": row["narration_motion"],
@@ -32,7 +30,9 @@ def _narration(row: sqlite3.Row) -> dict | None:
 def _detail(row: sqlite3.Row) -> dict:
     fields = ("id", "name", "latitude", "longitude", "radius_m", "priority", "revision")
     return {field: row[field] for field in fields} | {
-        "coordinate_system": "WGS84", "published": bool(row["published"]), "narration": _narration(row),
+        "coordinate_system": "WGS84",
+        "published": bool(row["published"]),
+        "narration": _narration(row) if row["narration_title"] is not None else None,
     }
 
 
@@ -115,10 +115,15 @@ class Guide:
             return {"status": "matched", "point_id": min(matches)[2]}
         return {"status": "outside", "point_id": None}
 
-    def public_narration(self, point_id: str) -> dict:
+    def _published_point(self, point_id: str) -> sqlite3.Row:
         with self.database.read() as connection:
             point = self._point(connection, point_id)
-        narration = _narration(point)
-        if not point["published"] or narration is None:
+        if not point["published"] or point["narration_title"] is None:
             raise _point_not_found()
-        return narration | {"audio_url": f"/api/v1/mobile/points/{point_id}/narration/audio"}
+        return point
+
+    def public_point_name(self, point_id: str) -> str:
+        return self._published_point(point_id)["name"]
+
+    def public_narration(self, point_id: str) -> dict:
+        return _narration(self._published_point(point_id)) | {"audio_url": f"/api/v1/mobile/points/{point_id}/narration/audio"}
