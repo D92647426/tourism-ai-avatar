@@ -24,3 +24,8 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Android build outputs and local SDK configuration
+android/.gradle/
+android/**/build/
+android/local.properties
