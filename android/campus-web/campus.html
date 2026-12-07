@@ -51,13 +51,16 @@
             <p id="userMessage" class="user-message" hidden></p>
             <p id="campusReply" class="reply" aria-live="polite">想去哪里，或有什么事要办？</p>
             <div id="campusChoices" class="choices" role="group" aria-label="接下来可以聊"></div>
+            <div class="cloud-voice-controls"><button id="cloudReplay" class="text-button" type="button" disabled>云端播报</button><audio id="cloudAudio" aria-label="云端答复语音" controls hidden></audio></div>
+            <p id="cloudVoiceStatus" class="meta" role="status"></p>
             <div id="referenceLinks" class="references"></div>
             <p id="requestStatus" class="request-status" role="status"></p>
             <div class="request-actions"><button id="retryRequest" class="text-button" type="button" hidden>重试这条消息</button><button id="cancelRequest" class="text-button" type="button" hidden>取消等待</button><button id="reloadContext" class="text-button" type="button">测试连接</button></div>
             <form id="campusForm" class="composer">
                 <label class="sr-only" for="campusInput">想去哪里，或有什么事要办？</label>
                 <textarea id="campusInput" rows="1" maxlength="500" placeholder="想去哪里，或有什么事要办？"></textarea>
-                <button id="voiceInput" class="voice-button" type="button" aria-label="语音输入">说话</button>
+                <button id="voiceInput" class="voice-button" type="button" aria-label="系统语音输入">系统识别</button>
+                <button id="cloudRecord" class="voice-button" type="button">录音转写</button>
                 <button id="sendMessage" type="submit">发送</button>
             </form>
             <div id="campusControls" class="controls" hidden>
@@ -140,6 +143,7 @@
     <script src="/js/campus-arrival.js"></script>
     <script src="/js/campus-mobile.js"></script>
     <script src="/js/campus-server-guide.js"></script>
+    <script src="/js/campus-cloud-voice.js"></script>
     <script src="/js/campus-app.js"></script>
     <script src="/js/campus-imported-avatar.js"></script>
 </body>

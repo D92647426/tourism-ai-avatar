@@ -1,4 +1,4 @@
-/* Transport for OPS-01 and MOB-01 through MOB-04. */
+/* Visitor transport: JSON, recording upload, and bounded WAV playback. */
 (function (root) {
     'use strict';
     var base = '/api/v1/mobile';
@@ -127,7 +127,58 @@
             return result;
         }
 
+        async function transcribe(blob, signal) {
+            var mime = (blob.type || '').split(';')[0];
+            if (!['audio/webm','audio/mp4','audio/wav'].includes(mime) || !blob.size || blob.size > 512*1024)
+                throw error('INVALID_AUDIO',422);
+            var data;
+            if (bridge) {
+                var bytes = new Uint8Array(await blob.arrayBuffer()), text = '';
+                for (var i=0;i<bytes.length;i+=16384)
+                    text += String.fromCharCode.apply(null,bytes.subarray(i,i+16384));
+                data=await remote(base+'/speech/transcriptions',{mime:mime,audio_base64:root.btoa(text)},signal);
+            } else {
+                var form = new FormData(), ext = {'audio/webm':'webm','audio/mp4':'m4a','audio/wav':'wav'}[mime];
+                form.append('file',blob,'recording.'+ext);
+                data=await speechWeb('/speech/transcriptions',form,signal,false);
+            }
+            if (typeof data.text !== 'string' || !data.text.trim()) throw error('INVALID_CAMPUS_RESPONSE',502);
+            return data.text;
+        }
+
+        async function speechWeb(path, body, signal, wav) {
+            if(root.location.origin === 'https://appassets.androidplatform.net')
+                throw error('CAMPUS_BRIDGE_UNAVAILABLE',503);
+            var deadline = AbortSignal.timeout(requestTimeout);
+            var options={method:'POST',body:body,signal:signal ? AbortSignal.any([signal,deadline]) : deadline};
+            if(wav) {options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body);}
+            var response=await root.fetch(base+path,options);
+            if(!response.ok) {
+                var msg=await response.json().catch(function(){return {};});
+                throw error(msg.code || 'SPEECH_UNAVAILABLE',response.status);
+            }
+            return wav ? response.blob() : response.json();
+        }
+
+        async function synthesize(text, signal) {
+            if(typeof text !== 'string' || !text.trim() || Array.from(text).length > 1500)
+                throw error('INVALID_REQUEST',422);
+            var blob;
+            if (bridge) {
+                var data=await remote(base+'/speech/synthesize',{text:text},signal);
+                if(typeof data.wav_base64!=='string'||data.wav_base64.length>5592408)
+                    throw error('INVALID_CAMPUS_RESPONSE',502);
+                var raw=root.atob(data.wav_base64);
+                blob=new Blob([Uint8Array.from(raw,function(c){return c.charCodeAt(0);})],{type:'audio/wav'});
+            } else blob=await speechWeb('/speech/synthesize',{text:text},signal,true);
+            var head=await blob.slice(0,12).text();
+            if(blob.size<=44||blob.size>4*1024*1024||head.slice(0,4)!=='RIFF'||head.slice(8,12)!=='WAVE')
+                throw error('INVALID_CAMPUS_RESPONSE',502);
+            return blob;
+        }
+
         return {status:status,checkConnection:checkConnection,points:points,narration:narration,ask:ask,
+            transcribe:transcribe,synthesize:synthesize,
             match:function (fix, signal) { return remote(base + '/geofences/match',fix,signal); },
             destroy:function () {
                 disposed = true;

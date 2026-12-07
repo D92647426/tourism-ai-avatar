@@ -197,3 +197,28 @@ test('browser transport keeps structured MOB-04 failures and validates source ID
     assert.equal((await service.ask('图书馆在哪里？')).sources[0].document_id,'library1');
     service.destroy();
 });
+
+test('Android cloud voice sends one bounded recording and receives actual WAV bytes', async () => {
+    const seen=[];
+    const wav=Buffer.alloc(48);wav.write('RIFF');wav.write('WAVE',8);
+    const bridge={postMessage(raw){
+        const r=JSON.parse(raw);seen.push(r);
+        const data=r.path.endsWith('transcriptions')?{text:'月亮湖在哪里？'}:{wav_base64:wav.toString('base64')};
+        reply(this,r.id,200,data);
+    }};
+    const win={btoa,atob};
+    vm.runInNewContext(readFileSync(path.join(assets,'js','campus-mobile.js'),'utf8'),
+        {window:win,setTimeout,clearTimeout,AbortController,Blob,Uint8Array});
+    const service=win.CampusMobile.create(bridge);
+    const text=await service.transcribe(new Blob([new Uint8Array([1,2,3])],{type:'audio/webm;codecs=opus'}));
+    assert.equal(text,'月亮湖在哪里？');
+    assert.deepEqual(seen[0].body,{mime:'audio/webm',audio_base64:'AQID'});
+    assert.equal(seen[0].path,'/api/v1/mobile/speech/transcriptions');
+    const audio=await service.synthesize(text);
+    assert.equal(seen[1].path,'/api/v1/mobile/speech/synthesize');
+    assert.deepEqual(seen[1].body,{text});
+    assert.deepEqual(Buffer.from(await audio.arrayBuffer()),wav);
+    await assert.rejects(service.transcribe(new Blob([new Uint8Array(524289)],{type:'audio/webm'})),{code:'INVALID_AUDIO'});
+    assert.equal(seen.length,2);
+    service.destroy();
+});

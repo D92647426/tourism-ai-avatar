@@ -131,7 +131,7 @@
             dispose(old);turn.disabled=true;reset.disabled=true;
             status('正在使用燕小北。');input.value='';
         }
-        async function replace(name,read,yaw){
+        async function replace(name,read,yaw,budget=maxBytes,faces=maxFaces){
             const token=++seq; opening?.abort();
             const controller=new AbortController();opening=controller;
             status('正在加载 3D 模型…');
@@ -141,7 +141,7 @@
             try{
                 const bytes=await read(controller.signal);
                 if(token!==seq)return;
-                next.view=await render(canvas,parse(bytes,maxBytes,maxFaces),yaw);
+                next.view=await render(canvas,parse(bytes,budget,faces),typeof yaw==='function'?yaw(bytes):yaw);
                 if(token!==seq)return;
                 canvas.addEventListener('webglcontextlost',(event)=>{event.preventDefault();if(current===next){revert();status('3D 渲染已中断，已切回燕小北。');}});
                 const previous=current;current=next;
@@ -158,16 +158,17 @@
             native.disabled=!bridge || typeof bridge.pick!=='function';
             if(native.disabled)status('导入模型需要新版安卓客户端。');
             else{
-                status('请选择 32 MB 以内的轻量 GLB。');
+                status('选择本机 GLB；原始企鹅较大，仅内存充足的设备可尝试。');
                 native.addEventListener('click',()=>bridge.pick());
-                root.onAvatarModelPicked=(path)=>{
+                root.onAvatarModelPicked=(path,allowed)=>{
                     if(typeof path!=='string'||!/^\/local-avatar\/[0-9a-f-]{36}$/.test(path))return;
+                    const budget=allowed===160*MiB?160*MiB:32*MiB;
                     replace('本地 3D 模型',async signal=>{
                         const r=await fetch(path,{signal,cache:'no-store'});
-                        if(r.status===413)throw Error('文件超过 32 MB，请选择轻量 GLB。');
+                        if(r.status===413)throw Error('模型超过当前设备的本地预览预算。');
                         if(!r.ok)throw Error('无法读取所选文件。');
                         return r.arrayBuffer();
-                    },0);
+                    },bytes=>bytes.byteLength>32*MiB?-Math.PI/2:0,budget,budget>32*MiB?5500000:500000);
                 };
             }
         }

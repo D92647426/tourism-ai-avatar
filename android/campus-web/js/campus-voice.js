@@ -28,7 +28,7 @@
             recognitionVersion++; recognitionRequested = false; clearTimeout(recognitionTimer);
             if (recognition) { try { recognition.abort(); } catch (_) {} recognition = null; }
             try { if (root.AndroidSpeech && root.AndroidSpeech.stopListening) root.AndroidSpeech.stopListening(); } catch (_) {}
-            byId('voiceInput').textContent = '说话';
+            byId('voiceInput').textContent = '系统识别';
             if (controller && controller.getState().status === 'listening') controller.setActivity('idle');
         }
         function stop() { cancelRecognition(); controller.stop(); controller.setActivity('idle'); options.onActivity(); }
@@ -39,7 +39,7 @@
         function received(text, final, token) {
             if (!recognitionRequested || token !== recognitionVersion || document.hidden) return;
             options.onDraft(text); if (!final) return;
-            recognitionRequested = false; byId('voiceInput').textContent = '说话'; controller.setActivity('idle');
+            recognitionRequested = false; byId('voiceInput').textContent = '系统识别'; controller.setActivity('idle');
             recognitionTimer = setTimeout(function () {
                 if (token !== recognitionVersion || document.hidden || options.readDraft() !== text || options.isRequestBusy()) return;
                 options.onSubmit(text);
@@ -69,7 +69,7 @@
                         for (var i = event.resultIndex || 0; i < event.results.length; i++) { text += event.results[i][0].transcript; final = final || event.results[i].isFinal; }
                         received(text.trim(),final,token);
                     };
-                    recognition.onend = function () { if (recognitionRequested && token === recognitionVersion) { recognitionRequested = false; byId('voiceInput').textContent = '说话'; controller.setActivity('idle'); options.onActivity(); } };
+                    recognition.onend = function () { if (recognitionRequested && token === recognitionVersion) { recognitionRequested = false; byId('voiceInput').textContent = '系统识别'; controller.setActivity('idle'); options.onActivity(); } };
                     recognition.start();
                 }
             } catch (_) { failed(); }
@@ -95,6 +95,13 @@
         voices();
         document.addEventListener('visibilitychange',function () { if (document.hidden) stop(); });
         return {ready:ready,speak:speak,stop:stop,cancelRecognition:cancelRecognition,
+            canPlay:function(){return !muted&&!quiet&&settings.volume>0&&!document.hidden&&root.CampusAppActive!==false;},
+            cloudSpeaking:function(value){
+                byId('avatar').classList.toggle('speaking',value);
+                if(options.avatar) options.avatar.setSpeaking(value);
+                if(value)byId('speechStatus').textContent='正在播放云端语音';
+                else if(byId('speechStatus').textContent==='正在播放云端语音')byId('speechStatus').textContent='我在这里';
+            },
             activity:function (value) { cancelRecognition(); controller.setActivity(value); },
             busy:function () { return recognitionRequested || ['speaking','queued','listening'].includes(controller.getState().status); },
             setQuiet:function (value) { var entering = value && !quiet; quiet = value; if (entering) stop(); buttonState(); },

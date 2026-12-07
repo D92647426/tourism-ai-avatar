@@ -362,3 +362,13 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
 
 .avatar-model-controls [hidden] {display:none!important}
 .using-imported-model {transform:none}
+
+.cloud-voice-controls { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
+.cloud-voice-controls audio { max-width:100%; height:2rem; }
+#cloudVoiceStatus:empty { display:none; }
+#cloudRecord { white-space:nowrap; }
+@media (max-width: 480px) {
+    .composer { flex-wrap: wrap; }
+    .composer textarea { flex-basis: 100%; }
+    .composer button[type="submit"] { margin-left:auto; }
+}
