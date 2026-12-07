@@ -1,6 +1,7 @@
 # Local configuration and runtime data
 .env
 .env.*
+!/.env.example
 .local/
 *.log
 *.sqlite
