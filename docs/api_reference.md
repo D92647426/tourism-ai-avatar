@@ -70,4 +70,4 @@
 接口变更随 PR 更新 OpenAPI、示例和匹配记录。联调完成后注明实测版本和结果。
 
 ## Android 客户端
-、定位权限及联调步骤见 [燕小北 Android 客户端](../android/README.md#启动与演示)。Android 当前以设备 TTS 播放讲解，并未使用服务端语音识别或 WAV 播放接口。
+、定位权限及联调步骤见 [燕小北 Android 客户端](../android/README.md#启动与演示)。Android 的在线点位讲解使用 MOB-06 播放服务端 WAV；基础版未接入 MOB-07／MOB-08，离线讲解保留设备语音。

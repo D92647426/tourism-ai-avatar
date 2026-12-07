@@ -48,12 +48,16 @@
         if (!queuedCard || !canSpeak()) return;
         var card = queuedCard; queuedCard = null;
         if (card.motion) avatar.setAction(card.motion).catch(function () {});
-        voice.speak(card.text);
+        if (card.published) {
+            voice.playWav(function (signal) { return service.narrationWav(card.pointId,signal); },
+                function (message) { if (currentCard === card) byId('publishedStatus').textContent = message; });
+        } else voice.speak(card.text);
     }
 
     function cancelNarration() {
         if (activeNarration) activeNarration.abort();
         activeNarration = null; queuedCard = null;
+        if (voice) voice.cancelWav();
     }
 
     async function readNarration(point, manual) {
@@ -67,13 +71,13 @@
             if (activeNarration !== controller || !visible()) return;
             if (manual) manualPoint = point;
             var localPlace = scene.place(point);
-            var card = {title:data.title,text:data.text,role:'发布讲解',published:true,
+            var card = {title:data.title,text:data.text,role:'发布讲解',published:true,pointId:point,
                 localPlaceId:localPlace ? localPlace.id : null,
                 quiet:!!localPlace && ['library','library-area'].includes(localPlace.category),
                 motion:['study','dining','thinking','happy','hungry','confused'].includes(data.motion) ? data.motion : null};
             showCard(card);
-            if (!card.quiet) { queuedCard = card; readQueuedCard(); }
             byId('publishedStatus').textContent = '';
+            if (!card.quiet) { queuedCard = card; readQueuedCard(); }
         } catch (failure) {
             if (activeNarration === controller) byId('publishedStatus').textContent =
                 failure.code === 'POINT_NOT_FOUND' ? '该点位已下架，可以刷新列表。' : '暂时取不到讲解，可以稍后再试。';
@@ -270,7 +274,7 @@
     });
     byId('arrivalDismiss').addEventListener('click',function () {
         if (localGuide && currentCard && !currentCard.published) localGuide.dismiss();
-        else showCard(null);
+        else { cancelNarration(); showCard(null); }
     });
     byId('arrivalDetail').addEventListener('click',function () {
         if (currentCard && currentCard.localPlaceId) {
@@ -302,7 +306,7 @@
     setTimeout(function () {
         if (disposed) return;
         byId('conversation').hidden = false; byId('campusControls').hidden = false;
-        if (voice && !activeQuestion) voice.speak(greeting);
+        if (voice && !voice.busy() && !activeQuestion) voice.speak(greeting);
     },1400);
     updateControls(); initialize(); connect();
 })();

@@ -43,6 +43,30 @@ class CampusLanSessionTest {
         }
     }
 
+    @Test fun servesOnlyBoundedPointWavFromTheConfiguredOrigin() {
+        MockWebServer().use { server ->
+            val path = "/api/v1/mobile/points/demo-pavilion/narration/audio"
+            val wav = "RIFF1234WAVE" + "x".repeat(36)
+            server.enqueue(MockResponse().addHeader("Content-Type", "audio/wav").setBody(wav))
+            server.enqueue(MockResponse().addHeader("Content-Type", "application/json").setBody(wav))
+            server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "/must-not-follow"))
+            server.start()
+            val session = CampusLanSession(server.url("/").uri()) { java.util.Base64.getEncoder().encodeToString(it) }
+            val ok = session.request("wav", path, null)
+            assertEquals(200, ok.getInt("status"))
+            assertArrayEquals(wav.toByteArray(), java.util.Base64.getDecoder().decode(ok.getJSONObject("data").getString("wav")))
+            assertEquals("INVALID_NARRATION_AUDIO", session.request("suffix", path, null).getString("code"))
+            assertEquals(502, session.request("redirect", path, null).getInt("status"))
+            assertEquals(400, session.request("untrusted", "https://other.example" + path, null).getInt("status"))
+            assertEquals(400, session.request("write", path, JSONObject()).getInt("status"))
+            val request = server.takeRequest(1, TimeUnit.SECONDS)!!
+            assertEquals("GET", request.method)
+            assertEquals(path, request.path)
+            assertEquals("audio/wav", request.getHeader("Accept"))
+            assertEquals(3, server.requestCount)
+        }
+    }
+
     private fun response(status: Int, body: String): MockResponse =
         MockResponse().setResponseCode(status).addHeader("Content-Type", "application/json").setBody(body)
 }

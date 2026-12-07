@@ -40,7 +40,7 @@ internal class CampusLanBridge {
     private var session: CampusLanSession? = null
     private var closed = false
 
-    fun connect(origin: URI?) { session = origin?.let(::CampusLanSession) }
+    fun connect(origin: URI?) { session = origin?.let { CampusLanSession(it) } }
 
     /**
      * Accept messages only from the bundled top-level page. Work and JSON parsing of remote
@@ -84,13 +84,18 @@ private fun reply(id: String, status: Int, code: String? = null, data: JSONObjec
         if (data != null) put("data", data)
     }
 
-internal class CampusLanSession(private val origin: URI) {
+internal class CampusLanSession(
+    private val origin: URI,
+    private val encodeWav: (ByteArray) -> String = { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+) {
     private val narration = Regex("/api/v1/mobile/points/[a-z0-9][a-z0-9-]{0,63}/narration")
+    private val narrationAudio = Regex("/api/v1/mobile/points/[a-z0-9][a-z0-9-]{0,63}/narration/audio")
     private val reads = setOf("/healthz", "/api/v1/mobile/points")
     private val writes = setOf("/api/v1/mobile/chat", "/api/v1/mobile/geofences/match")
 
     /** Forward only the JSON paths in OPS-01 and MOB-01 through MOB-04 of the mobile contract. */
     fun request(id: String, path: String, body: JSONObject?): JSONObject {
+        if (body == null && narrationAudio.matches(path)) return readNarrationAudio(id, path)
         val allowed = if (body == null) path in reads || narration.matches(path) else path in writes
         if (!allowed) return reply(id, 400, "CAMPUS_ENDPOINT_UNAVAILABLE")
         return try {
@@ -98,6 +103,40 @@ internal class CampusLanSession(private val origin: URI) {
             reply(id, status, data?.optString("code")?.takeIf(String::isNotBlank), data)
         } catch (_: Exception) {
             reply(id, 503, "CAMPUS_SERVICE_UNAVAILABLE")
+        }
+    }
+
+    private fun readNarrationAudio(id: String, path: String): JSONObject {
+        val limit = 4 * 1024 * 1024
+        val connection = origin.resolve(path).toURL().openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 3500
+        connection.readTimeout = 25000
+        connection.setRequestProperty("Accept", "audio/wav")
+        return try {
+            val status = connection.responseCode
+            if (status != 200) return reply(id, if (status in 400..599) status else 502, "NARRATION_AUDIO_UNAVAILABLE")
+            if (connection.contentType?.substringBefore(';')?.trim()?.lowercase() != "audio/wav"
+                || connection.contentLength > limit) return reply(id, 502, "INVALID_NARRATION_AUDIO")
+            val bytes = connection.inputStream.use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var count = input.read(buffer)
+                while (count != -1) {
+                    if (out.size() + count > limit) return reply(id, 502, "INVALID_NARRATION_AUDIO")
+                    out.write(buffer, 0, count)
+                    count = input.read(buffer)
+                }
+                out.toByteArray()
+            }
+            if (bytes.size <= 44 || String(bytes, 0, 4, StandardCharsets.US_ASCII) != "RIFF"
+                || String(bytes, 8, 4, StandardCharsets.US_ASCII) != "WAVE") {
+                reply(id, 502, "INVALID_NARRATION_AUDIO")
+            } else reply(id, 200, data = JSONObject().put("wav", encodeWav(bytes)))
+        } catch (_: Exception) {
+            reply(id, 503, "NARRATION_AUDIO_UNAVAILABLE")
+        } finally {
+            connection.disconnect()
         }
     }
 

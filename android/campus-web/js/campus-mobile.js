@@ -32,6 +32,14 @@
                 var response = await root.fetch(path,body === undefined ? {signal:controller.signal} : {
                     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal
                 });
+                if (path.endsWith('/narration/audio')) {
+                    if (!response.ok || (response.headers.get('content-type') || '').split(';')[0].trim() !== 'audio/wav') {
+                        throw error('NARRATION_AUDIO_UNAVAILABLE',response.status);
+                    }
+                    var wav = await response.blob();
+                    if (wav.size <= 44 || wav.size > 4 * 1024 * 1024) throw error('INVALID_NARRATION_AUDIO',502);
+                    return {blob:wav};
+                }
                 var data;
                 try { data = await response.json(); } catch (_) {}
                 if (!response.ok || !data) throw error(data && data.code || 'CAMPUS_SERVICE_UNAVAILABLE',response.status);
@@ -103,6 +111,23 @@
             return data;
         }
 
+        async function narrationWav(pointId, signal) {
+            if (typeof pointId !== 'string' || !resourceId.test(pointId)) throw error('INVALID_POINT',422);
+            var data = await remote(base + '/points/' + pointId + '/narration/audio',undefined,signal,29000);
+            var blob = data.blob;
+            if (!blob) {
+                if (typeof data.wav !== 'string' || data.wav.length > 5592408) throw error('INVALID_NARRATION_AUDIO',502);
+                var raw;
+                try { raw = root.atob(data.wav); } catch (_) { throw error('INVALID_NARRATION_AUDIO',502); }
+                blob = new root.Blob([Uint8Array.from(raw,function (c) { return c.charCodeAt(0); })],{type:'audio/wav'});
+            }
+            if (blob.size <= 44 || blob.size > 4 * 1024 * 1024) throw error('INVALID_NARRATION_AUDIO',502);
+            var header = new Uint8Array(await blob.slice(0,12).arrayBuffer());
+            if (String.fromCharCode.apply(null,header.slice(0,4)) !== 'RIFF' ||
+                String.fromCharCode.apply(null,header.slice(8,12)) !== 'WAVE') throw error('INVALID_NARRATION_AUDIO',502);
+            return blob;
+        }
+
         async function ask(message, pointId, signal) {
             if (typeof message !== 'string' || !message.trim() || Array.from(message).length > 500) {
                 throw error('INVALID_REQUEST',422);
@@ -127,7 +152,7 @@
             return result;
         }
 
-        return {status:status,checkConnection:checkConnection,points:points,narration:narration,ask:ask,
+        return {status:status,checkConnection:checkConnection,points:points,narration:narration,narrationWav:narrationWav,ask:ask,
             match:function (fix, signal) { return remote(base + '/geofences/match',fix,signal); },
             destroy:function () {
                 disposed = true;

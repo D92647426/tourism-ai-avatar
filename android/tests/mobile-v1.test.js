@@ -39,6 +39,28 @@ test('native bridge speaks V1 paths and only sends a question and optional publi
     service.destroy();
 });
 
+test('published narration fetches only the point WAV, not an untrusted URL or device TTS', async () => {
+    const sample=Buffer.alloc(48); sample.write('RIFF'); sample.write('WAVE',8);
+    const paths=[];
+    let wav=sample.toString('base64');
+    const bridge={postMessage(raw) {
+        const request=JSON.parse(raw); paths.push(request);
+        reply(this,request.id,200,{wav});
+    }};
+    const service=load('campus-mobile.js',{atob,Blob}).CampusMobile.create(bridge);
+    assert.equal((await service.narrationWav('demo-pavilion')).size,48);
+    await assert.rejects(service.narrationWav('https://example.test/wav'),{code:'INVALID_POINT'});
+    wav=Buffer.alloc(48).toString('base64');
+    await assert.rejects(service.narrationWav('demo-pavilion'),{code:'INVALID_NARRATION_AUDIO'});
+    const stop=new AbortController(); stop.abort();
+    await assert.rejects(service.narrationWav('demo-pavilion',stop.signal),{code:'CAMPUS_REQUEST_ABORTED'});
+    assert.deepEqual(paths.map(r=>[r.path,r.body]),[
+        ['/api/v1/mobile/points/demo-pavilion/narration/audio',null],
+        ['/api/v1/mobile/points/demo-pavilion/narration/audio',null]
+    ]);
+    service.destroy();
+});
+
 test('an answered response requires evidence, refusal and no-answer are separate results', async () => {
     let result = {status:'answered',reply:'无依据回答',sources:[]};
     const bridge = {postMessage(raw) { reply(this,JSON.parse(raw).id,200,result); }};
@@ -196,4 +218,36 @@ test('browser transport keeps structured MOB-04 failures and validates source ID
     await assert.rejects(service.ask('图书馆在哪里？'),{code:'INVALID_CAMPUS_RESPONSE'});
     assert.equal((await service.ask('图书馆在哪里？')).sources[0].document_id,'library1');
     service.destroy();
+});
+
+test('server narration plays WAV without system synthesis and stop ignores late audio', async () => {
+    const elements = new Map(), listeners = new Map(), played = [], revoked = [];
+    const mk = () => ({textContent:'',classList:{toggle(){},remove(){}},setAttribute(){},
+        addEventListener(name,handler){ if(name==='click') listeners.set(this,handler); },
+        replaceChildren(){},appendChild(){}});
+    const document = {hidden:false,addEventListener(){},createElement:mk,
+        getElementById(id){ if(!elements.has(id))elements.set(id,mk()); return elements.get(id); }};
+    const window = {URL:{createObjectURL:()=> 'blob:point',revokeObjectURL:url=>revoked.push(url)},
+        Audio: class { async play(){played.push(this.src); this.onplaying();} pause(){} removeAttribute(){} load(){} }};
+    const GuideSpeech={create:()=>({stop(){},setActivity(){},getState:()=>({status:'idle'}),
+        speak(){throw Error('device synthesis must not be used for online narration');}})};
+    const GuideVoiceSettings={normalize:()=>({volume:1}),chinese:()=>[]};
+    vm.runInNewContext(readFileSync(path.join(assets,'js','campus-voice.js'),'utf8'),
+        {window,document,GuideVoiceSettings,GuideSpeech,AbortController,setTimeout,clearTimeout});
+    const v=window.CampusVoice.create({onActivity(){},get:async()=>({})});
+    await v.ready;
+    let resolve;
+    const first=v.playWav(()=>new Promise(r=>{resolve=r;}));
+    v.stop();
+    resolve(new Blob(['old']));
+    await first;
+    assert.deepEqual(played,[]);
+    const status=[];
+    await v.playWav(async()=>new Blob(['current']),msg=>status.push(msg));
+    assert.deepEqual(played,['blob:point']);
+    assert.equal(v.busy(),true);
+    listeners.get(elements.get('soundToggle'))();
+    assert.equal(v.busy(),false);
+    assert.deepEqual(revoked,['blob:point']);
+    assert.ok(status.some(msg=>msg.includes('服务端讲解')));
 });
