@@ -1,83 +1,70 @@
 # 首版接口与联调协作
 
-契约版本 `0.1.0`，状态为首版草案。手机端字段和示例以 [OpenAPI 契约](../contracts/mobile-v1.openapi.yaml) 为准。后端、手机端和管理端在下表认领负责人，联调通过后补上提交号或测试记录。
+契约版本 `0.2.0`。App 路径、字段和示例见 [手机端 OpenAPI](../contracts/mobile-v1.openapi.yaml)。本页用于认领负责方，登记字段匹配、接口需求和实测问题。
 
 ## 提供接口
 
-### 服务状态与手机 App
+### 健康检查和手机 API
 
-| 编号 | 方法与路径 | 调用与结果 | 状态 |
+| 编号 | 方法与路径 | 输入与结果 | 状态 |
 | --- | --- | --- | --- |
-| OPS-01 | `GET /healthz` | 验证电脑或手机能访问服务。返回 `200` 和 `{"status":"ok"}` | 已实现 |
-| MOB-01 | `GET /api/v1/mobile/points` | 列出已发布的点位 ID 和名称，供手机手动播放 | 草案 |
-| MOB-02 | `POST /api/v1/mobile/geofences/match` | 上报 WGS84 经纬度和精度（米），获得 `matched`、`outside` 或 `inaccurate` | 草案 |
-| MOB-03 | `GET /api/v1/mobile/points/{point_id}/narration` | 取得预写标题、讲解稿、音频地址和动作提示。音频与动作字段可以为 `null` | 草案 |
-| MOB-04 | `POST /api/v1/mobile/chat` | 提交 `message` 和可选 `point_id`，获得答复、状态和来源 | 草案 |
-| MOB-05 | `GET /api/v1/media/{asset_id}` | 播放已发布的预录 MP3，地址由 MOB-03 下发 | 草案，可选 |
+| OPS-01 | `GET /healthz` | 返回 `200` 和 `{"status":"ok"}` | 已实现 |
+| MOB-01 | `GET /api/v1/mobile/points` | 列出已发布点位的 ID 和名称，供手动选择 | 已实现 |
+| MOB-02 | `POST /api/v1/mobile/geofences/match` | WGS84 经纬度和 `accuracy_m` → `matched`、`outside` 或 `inaccurate` | 已实现 |
+| MOB-03 | `GET /api/v1/mobile/points/{point_id}/narration` | 标题、讲解稿、动作及同源 `audio_url` | 已实现 |
+| MOB-04 | `POST /api/v1/mobile/chat` | `message` 和可选 `point_id` → `status`、`reply` 和 `sources` | 已实现 |
+| MOB-06 | `GET /api/v1/mobile/points/{point_id}/narration/audio` | 读取当前已发布讲解稿，合成并返回 `audio/wav` | 已实现 |
+| MOB-07 | `POST /api/v1/mobile/speech/transcriptions` | `multipart/form-data` 的 `file` → `{"text":"…"}` | 已实现 |
+| MOB-08 | `POST /api/v1/mobile/speech/synthesize` | 提交 `{"text":"…"}`，合成并返回 `audio/wav` | 已实现 |
 
-- App 的 Base URL 形如 `http://192.168.1.20:8000`，按演示电脑的实际地址填写。业务路径自带 `/api/v1`。JSON 字段使用 `snake_case`，应用错误统一为 `{"code":"…","message":"…"}`。健康检查实现见 [服务端入口](../backend/main.py#L6-L9)。
-- MOB-02 中 `matched` 带有 `point_id`。`outside` 和 `inaccurate` 的 `point_id` 都是 `null`，App 可分别处理离开范围和定位漂移。50 米阈值、重叠点位优先级与停留去重见 [首版规划](project-plan.md#游客走进讲解范围)。
-- MOB-03 的 `audio_url` 相对 App 的 Base URL。为空或播放失败时走本机 TTS。`motion` 为空或手机资源未识别时播放默认说话动作。
-- MOB-04 的 `answered`、`out_of_scope`、`no_answer` 都是 HTTP `200`。`answered` 带来源，另外两种的 `sources` 是空数组。如果 App 传入已下架的 `point_id` 收到 `404 POINT_NOT_FOUND`，可清空点位后重试提问。`422 INVALID_REQUEST` 提示修正输入，`503 CHAT_UNAVAILABLE` 提示稍后重试。
+- 手机 Base URL 填电脑的实际地址，例如 `http://192.168.1.20:8000`。业务路径已带 `/api/v1`，返回的音频地址相对于同一 Base URL。请求和响应使用 `snake_case`。应用错误结构为 `{"code":"…","message":"…"}`。
+- 围栏命中才提供 `point_id`。定位误差大于 50 米回 `inaccurate`。读到已下架或失效点位时回 `404 POINT_NOT_FOUND`。从问答收到此错误后，可以清空当前点位再提交提问。
+- `answered` 的文字与引用原文对应，`out_of_scope` 表示非旅游问题，`no_answer` 表示缺乏资料。三类都为 HTTP `200`。问答依赖暂不可用回 `503 CHAT_UNAVAILABLE`。
+- ASR 接受不超过 30 秒及 10 MiB 的 WAV、M4A 或 WebM 录音。超限、静音或解码失败返回对应的业务错误。语音服务不可用时，讲解/问答文字仍可展示，语音单独重试。
+- 真实接口随服务启动可测。Prism 可按 OpenAPI 切换 JSON 示例。动态语音、SQLite 变更和真实模型效果用后端验收。[运行与验收说明](../README.md#检查和联调)
 
 ### PC 管理端
 
-以下路径是管理端与服务端的首版对接草案。管理员登录后使用 Bearer Token 调用管理接口，登录失败或令牌失效返回 `401`。新增返回 `201`，查询与更新返回 `200`，删除成功返回 `204`。
+登录获取 `access_token`，其他接口使用 `Authorization: Bearer <token>`。令牌过期或无效回 `401`。用 `GET /docs` 可打开完整的 Swagger 页面。
 
-| 编号 | 方法与路径 | 首版输入和结果 | 状态 |
-| --- | --- | --- | --- |
-| ADM-01 | `POST /api/v1/admin/auth/login` | `username`、`password` 换取 `access_token` 和 `expires_in_s` | 草案 |
-| ADM-02 | `GET` / `POST /api/v1/admin/points` | 列表 / 创建点位，含 `name`、`latitude`、`longitude`、`coordinate_system`、`radius_m`、`priority`。新点位默认未发布 | 草案 |
-| ADM-03 | `GET` / `PUT /api/v1/admin/points/{point_id}` | 读取包含讲解的点位详情 / 更新位置和 `published`。发布前校验讲解正文 | 草案 |
-| ADM-04 | `PUT /api/v1/admin/points/{point_id}/narration` | 更新 `title`、`text`、可空 `motion`、可空 `audio_asset_id`，返回保存后的讲解 | 草案 |
-| ADM-05 | `GET` / `POST /api/v1/admin/knowledge/documents` | 列出资料 / 用 `title`、`body`、可选 `source_url` 和 `point_ids` 创建并索引资料 | 草案 |
-| ADM-06 | `GET` / `PUT` / `DELETE /api/v1/admin/knowledge/documents/{document_id}` | 读取正文 / 替换正文与索引 / 删除正文和对应索引 | 草案 |
-| ADM-07 | `POST /api/v1/admin/media` | `multipart/form-data` 上传 `file`，返回预录 MP3 的 `asset_id` | 草案，可选 |
+| 编号 | 方法与路径 | 输入和结果 |
+| --- | --- | --- |
+| ADM-01 | `POST /api/v1/admin/auth/login` | `username`、`password` 换取令牌与有效期 |
+| ADM-02 | `GET` / `POST /api/v1/admin/points` | 列表 / 创建未发布点位，字段包括名称、坐标、半径和优先级 |
+| ADM-03 | `GET` / `PUT /api/v1/admin/points/{point_id}` | 读取点位详情 / 携带当前 `revision` 更新位置和 `published` |
+| ADM-04 | `PUT /api/v1/admin/points/{point_id}/narration` | 携带点位的 `revision` 更新 `title`、`text` 和可空 `motion` |
+| ADM-05 | `GET` / `POST /api/v1/admin/knowledge/documents` | 列表 / 用标题、正文、来源和关联点位新建资料 |
+| ADM-06 | `GET` / `PUT` / `DELETE /api/v1/admin/knowledge/documents/{document_id}` | 读取 / 用返回的 `revision` 更新 / 删除知识条目 |
+| ADM-08 | `POST /api/v1/admin/knowledge/reindex` | 按当前向量配置重建全部索引，返回 `indexed` |
+| ADM-09 | `GET /api/v1/admin/providers`、`POST /api/v1/admin/providers/{capability}/check` | 查看服务和索引状态，逐项校验 `chat`、`embedding`、`asr`、`tts` |
+| ADM-10 | `DELETE /api/v1/admin/auth/session` | 撤销当前令牌，返回 `204` |
+
+保存点位或讲解时返回新的 `revision`。旧版本返回 `409 EDIT_CONFLICT`，编辑器可重新打开对应点位读取新数据。
 
 ## 接口匹配
 
-| 场景 | 对应接口 | 双方要核对 | 调用方 / 服务端负责人 | 状态与联调证据 |
+| 场景 | 对应接口 | 双方需要核对 | 调用方 / 服务端负责人 | 状态与联调证据 |
 | --- | --- | --- | --- | --- |
-| 手机连电脑 | OPS-01 | App 可配置 Base URL，真机可访问 `/healthz` | 待认领 / 待认领 | 待真机 |
-| 进点、离开、手动播放 | MOB-01 ～ MOB-03 | 点位 ID、坐标与精度、播放去重、权限拒绝后的手动入口 | 待认领 / 待认领 | 待确认 |
-| 数字人播报 | MOB-03、MOB-05 | `text`、`audio_url`、`motion` 与手机素材、TTS 的映射 | 待认领 / 待认领 | 待确认 |
-| 问答、拒答、资料不足 | MOB-04 | `message`、可选 `point_id`、三种 `status`、来源列表、网络错误提示 | 待认领 / 待认领 | 待确认 |
-| PC 发布内容 | ADM-01 ～ ADM-07 | 核对点位、讲解、知识条目的保存与生效，以及可选的音频上传 | 待认领 / 待认领 | 待确认 |
+| 手机连电脑 | OPS-01 | App 可设置 Base URL，真机访问健康检查 | 待认领 / 待认领 | 待真机 |
+| 进点及手动播放 | MOB-01、MOB-02、MOB-03、MOB-06 | 坐标、点位 ID、讲解音频的相对路径 | 待认领 / 待认领 | 待真机 |
+| 语音问答 | MOB-07、MOB-04、MOB-08 | 上传格式、转写文本、问答状态和 WAV | 待认领 / 待认领 | PC 已通过真实云验收，待手机联调 |
+| PC 发布内容 | ADM-01～ADM-06、ADM-08～ADM-10 | 登录、上下架、知识索引、模型配置检查 | 服务端与 PC 管理端 | 已通过浏览器和真实云接口验收 |
 | 新增场景 | 待填写 | 待填写 | 待认领 / 待认领 | 待填写 |
 
 ## 接口需求
 
-| 需求编号 | 提出方 | 场景和验收 | 关联接口 | 优先级 | 负责人和进度 |
-| --- | --- | --- | --- | --- | --- |
-| REQ-API-01 | 手机端 / 管理端 | 用同一实地点位核对两端坐标，确认 SDK、转换位置和真机进入范围的结果 | MOB-02、ADM-02 | 首版 | 待认领 |
-| REQ-API-02 | 手机端 | 确认第一批动作名称和默认动作，拿示例讲解验证字幕、语音和动作同步 | MOB-03 | 首版 | 待认领 |
-| REQ-API-03 | 手机端 | 确认设备语音转写和 TTS 能力，记录是否需要新增服务端语音接口 | MOB-03、MOB-04 | 待评估 | 待认领 |
-| REQ-API-04 | 服务端 / 管理端 | 选定演示场地，准备两个点位、两份讲解和一批带来源的问答资料 | MOB-02 ～ MOB-04、ADM-02 ～ ADM-06 | 首版 | 待认领 |
-| 待分配 | 待填写 | 写明使用场景、期望字段或行为、怎样验收 | 待填写 | 待评估 | 待认领 |
+| 编号 | 提出方 | 场景与验收 | 对应接口 | 负责人和进度 |
+| --- | --- | --- | --- | --- |
+| REQ-API-01 | 手机端 / 管理端 | 用同一实地点核对 SDK 坐标和围栏匹配 | MOB-02、ADM-02 | 待真机 |
+| REQ-API-02 | 手机端 | 核对默认说话动作、讲解字幕与音频联动 | MOB-03、MOB-06 | 待真机 |
+| REQ-API-03 | 项目组 | 确认录音上传、转写、问答、返回 WAV 的闭环 | MOB-04、MOB-07、MOB-08 | 服务端已覆盖接口回归 |
+| REQ-API-04 | 服务端 / 管理端 | 用实际场地资料替换演示资料并复测 | MOB-02～MOB-04、ADM-02～ADM-06 | 待录入 |
+| 待分配 | 待填写 | 场景、预期行为和验收方式 | 待填写 | 待认领 |
 
 ## 问题接口
 
-| 问题编号 | 接口和环境 | 复现请求 | 实际结果、期望结果 | 跟进人和状态 | 修复与复测 |
+| 问题编号 | 接口和环境 | 复现请求 | 实际与期望 | 跟进人与状态 | 修复与复测 |
 | --- | --- | --- | --- | --- | --- |
-| 待分配 | 接口编号、App 版本、服务端提交和网络环境 | 方法、路径、去除凭据及真实定位的请求 | HTTP 状态、业务状态、预期行为 | 待认领 | Issue、PR 或复测记录 |
+| 待分配 | 接口号、App 版本、服务端提交、网络环境 | 方法、路径和脱敏请求 | HTTP 状态、业务状态及期望 | 待认领 | Issue、PR 或复测记录 |
 
-当前表格预留给实际联调问题。发生不一致时关联对应需求或 GitHub Issue。接口变更在同一个 PR 更新 OpenAPI、请求示例及受影响的匹配行，手机端复测后可以把状态标为 `已联调`。
-
-## 模拟联调
-
-在装有 Node.js 的电脑上，从仓库根目录启动 Prism。默认监听本机，供同网手机连接时可以在命令末尾追加 `-h 0.0.0.0`，并将 App 的端口设为 `4010`。[Prism 模拟文档](https://github.com/stoplightio/prism/blob/main/docs/guides/01-mocking.md)
-
-```powershell
-npx --yes @stoplight/prism-cli@5.14.2 mock contracts/mobile-v1.openapi.yaml
-```
-
-在另一个 PowerShell 终端请求示例。可把 `example=no_answer` 换成 `example=answered` 或 `example=out_of_scope`。
-
-```powershell
-$body = @{ message = '花园开放到几点？'; point_id = 'demo-pavilion' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:4010/api/v1/mobile/chat' `
-  -ContentType 'application/json; charset=utf-8' -Body $body `
-  -Headers @{ Prefer = 'example=no_answer' }
-```
-
-MOB-02 可用同一请求体加 `Prefer: example=matched`、`example=outside` 或 `example=inaccurate`。Prism 选择固定响应示例，定位计算、音频文件与 RAG 结果由真实服务完成后做验收。
+接口变更随 PR 更新 OpenAPI、示例和匹配记录。联调完成后注明实测版本和结果。

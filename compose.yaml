@@ -3,8 +3,30 @@ services:
     build: .
     ports:
       - "${API_BIND_HOST:-127.0.0.1}:${API_PORT:-8000}:8000"
+    environment:
+      APP_DATA_DIR: /data
+      APP_DEMO_DATA: "${APP_DEMO_DATA:-true}"
+      APP_ADMIN_USERNAME: "${APP_ADMIN_USERNAME:-admin}"
+      RAG_MIN_SCORE: "${RAG_MIN_SCORE:-0.42}"
+      CHAT_BASE_URL: "${CHAT_BASE_URL:-}"
+      CHAT_MODEL: "${CHAT_MODEL:-qwen-plus}"
+      EMBEDDING_BASE_URL: "${EMBEDDING_BASE_URL:-}"
+      EMBEDDING_MODEL: "${EMBEDDING_MODEL:-text-embedding-v4}"
+      ASR_BASE_URL: "${ASR_BASE_URL:-}"
+      ASR_MODEL: "${ASR_MODEL:-qwen3-asr-flash}"
+      ASR_PROTOCOL: "${ASR_PROTOCOL:-dashscope_chat}"
+      TTS_BASE_URL: "${TTS_BASE_URL:-}"
+      TTS_MODEL: "${TTS_MODEL:-qwen-audio-3.1-tts-flash}"
+      TTS_VOICE: "${TTS_VOICE:-longanhuan_v3.1}"
+      TTS_PROTOCOL: "${TTS_PROTOCOL:-dashscope_tts}"
+    volumes:
+      - app_data:/data
+    stop_grace_period: 55s
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
       interval: 5s
       timeout: 3s
       retries: 5
+
+volumes:
+  app_data:

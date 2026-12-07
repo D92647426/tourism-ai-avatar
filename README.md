@@ -1,55 +1,46 @@
 # 数字人旅游助手
 
-游客到达景点附近时，手机 App 根据服务端的范围匹配结果播放预写讲解。游客也可以向数字人提问。服务端检索景区知识库，有依据时给出带来源的回答，遇到无关问题时拒答。PC 管理端维护点位、讲解稿和知识库。
+服务端处理园区定位匹配、预写讲解、语音识别、带来源的 RAG 问答和语音合成。PC 管理端可以配置点位、发布讲解及维护知识库，并可独立体验完整导览链路。手机 App 通过同一套 API 接入。
 
-当前仓库提供服务端启动骨架、`GET /healthz` 和首版联调草案。定位、讲解、知识问答与管理端按首版规划开发，手机 App 由组员独立维护。
+## Windows 启动
 
-## 组员入口
-
-| 要做的事 | 去哪里 |
-| --- | --- |
-| 看分工、开发顺序和验收 | [首版项目规划](docs/project-plan.md) |
-| 查接口、认领匹配、提需求、跟问题 | [首版接口与联调协作](docs/api_reference.md) |
-| 导入机器可读规范或启动接口模拟 | [手机端 OpenAPI](contracts/mobile-v1.openapi.yaml) |
-| 从 `main` 开始提交和评审 | [协作约定](CONTRIBUTING.md) |
-
-## Windows 本机启动
-
-安装并启动 Docker Desktop，在仓库根目录的 PowerShell 执行。
+首次启动先准备四项云服务的 Base URL、模型名和 API Key，以及一个本机管理员密码。按照 [模型配置与凭据保存](docs/model-configuration.md) 完成隐藏录入和非密钥设置。安装并启动 Docker Desktop，在仓库根目录运行。
 
 ```powershell
-docker compose up -d --build --wait
-Invoke-RestMethod 'http://127.0.0.1:8000/healthz'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-健康检查返回 `{"status":"ok"}`。首次构建会拉取 Python 基础镜像并安装依赖。运行中的接口可在 [本机 Swagger UI](http://127.0.0.1:8000/docs) 查看。手机业务接口示例在 [模拟联调](docs/api_reference.md#模拟联调)。
+打开 [PC 管理端](http://127.0.0.1:8000/admin/)。默认用户名为 `admin`，密码是在隐藏录入时设置的值。没有设置自定义端口时，[健康检查](http://127.0.0.1:8000/healthz) 返回 `{"status":"ok"}`，[Swagger UI](http://127.0.0.1:8000/docs) 可以测试实际 API。
+
+在管理端 **服务诊断** 检查问答、向量、识别和合成。在 **导览体验** 选取示例展亭并模拟到点，点击播放讲解。再录入“从展亭怎么去花园？”的语音或文字，查看回答和来源，点击播放回复。浏览器录音需要本机地址上的麦克风权限。
+
+服务首次创建两个示例点位和演示资料，并在后台初始化索引。在 **服务诊断** 看到“索引可用”后可以尝试示例问答。遇到索引问题，可在 **知识库** 执行重新索引。仓库内的语音校验样本由 eSpeak NG 根据项目自写示例问句合成，用于验证转写连接。
+
+SQLite 保存在 Docker 命名卷，正常停止或重建容器可以保留数据。停止用 `docker compose down`。
 
 ## 手机连电脑
 
-电脑和手机先连到同一可信局域网。下面的命令将服务发布到电脑的局域网接口。[Docker 端口发布说明](https://docs.docker.com/engine/network/port-publishing/)
-
-```powershell
-$env:API_BIND_HOST = '0.0.0.0'
-docker compose up -d --build --wait
-ipconfig
-```
-
-在 `ipconfig` 中找到当前联网网卡的 IPv4，在 App 配置中填 `http://电脑IPv4:8000`。用手机浏览器打开这套地址的 `/healthz` 验证连通。比如电脑地址为 `192.168.1.20` 时，测试地址为 `http://192.168.1.20:8000/healthz`。如果电脑能访问但手机连不上，检查 Windows 防火墙是否允许私有网络入站访问该端口，以及 Wi-Fi 是否开启设备隔离。端口冲突时，设置 `$env:API_PORT = '18000'` 并在 App 同步修改端口。
+电脑和手机连接同一个可信局域网。在项目 `.env` 中设置 `API_BIND_HOST=0.0.0.0`，然后用同一启动命令重新启动。运行 `ipconfig` 找到联网网卡的 IPv4，将 App 的 Base URL 填为 `http://电脑IPv4:8000`。先用手机浏览器打开对应地址的 `/healthz`。如果电脑通而手机不通，检查 Windows 私有网络入站规则及 Wi-Fi 设备隔离。
 
 如果手机浏览器可以访问，App 仍连接失败，请核对测试包的 HTTP 配置和局域网访问权限。[Android 网络安全配置](https://developer.android.com/privacy-and-security/security-config#CleartextTrafficPermitted) · [iOS 局域网权限说明](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
 
-结束联调用 `docker compose down`。在新终端启动时默认仅发布到 `127.0.0.1`。
-
-## 直接运行和检查
-
-安装 Python 3.13 后，可以在同一目录执行以下命令。最后一行启动本机服务。
+## 检查和联调
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m openapi_spec_validator contracts/mobile-v1.openapi.yaml
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+.\.venv\Scripts\python.exe scripts/smoke_v1.py
 ```
+
+本机录音测试需要 PATH 中的 FFmpeg，容器包含解码器。最后一条命令使用启动中的服务和示例资料验证定位、实时讲解、录音转写、RAG 和语音合成。默认通过云 TTS 生成普通话试问音频。可用 `--base-url` 修改地址，用 `--recording` 上传自己的路线问句录音。
+
+| 要做的事 | 去哪里 |
+| --- | --- |
+| 看服务端和管理端的行为、部署和验收约定 | [完整交付方案](docs/superpowers/plans/2026-12-07-server-admin-v1.md) |
+| 查接口、认领匹配、提需求、跟问题 | [接口与联调协作](docs/api_reference.md) |
+| 导入手机端契约 | [手机端 OpenAPI](contracts/mobile-v1.openapi.yaml) |
+| 从 `main` 开始提交和评审 | [协作约定](CONTRIBUTING.md) |
 
 原校园助手和 Java/Android 原型可从 [旧版主线快照](https://github.com/D92647426/tourism-ai-avatar/tree/9a3ff16aeb8ad7551ec463aca02f93c57bce2784) 查阅。

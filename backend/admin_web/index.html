@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#182e27">
+  <meta name="description" content="管理数字人导览的点位、讲解稿和知识库，在浏览器验证游客导览流程。">
+  <title>数字人旅游助手 · 管理端</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" id="skip-link" href="#login-heading">跳转到主要内容</a>
+
+  <main class="login-layout" id="login-view">
+    <div class="login-identity">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div><strong>数字人旅游助手</strong><small>PC 管理端</small></div>
+      </div>
+    </div>
+    <div class="login-main">
+      <form id="login-form" class="login-form" aria-labelledby="login-heading">
+        <h1 id="login-heading" tabindex="-1">管理员登录</h1>
+        <p class="description">登录后可维护导览内容并体验游客流程。</p>
+        <fieldset id="login-fields" class="field-group">
+          <label>管理员账号<input id="login-username" name="username" autocomplete="username" required></label>
+          <label>密码<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+          <button class="button button-primary" type="submit">登录</button>
+        </fieldset>
+        <p class="notice" id="login-notice" role="status"></p>
+      </form>
+    </div>
+  </main>
+
+  <div class="app-layout" id="app-view" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div><strong>数字人旅游助手</strong><small>PC 管理端</small></div>
+      </div>
+      <nav class="navigation" aria-label="管理导航">
+        <button type="button" data-view="experience" aria-controls="view-experience" aria-current="page"><span class="nav-icon icon-experience" aria-hidden="true"></span>导览体验</button>
+        <button type="button" data-view="points" aria-controls="view-points"><span class="nav-icon icon-points" aria-hidden="true"></span>点位与讲解</button>
+        <button type="button" data-view="knowledge" aria-controls="view-knowledge"><span class="nav-icon icon-knowledge" aria-hidden="true"></span>知识库</button>
+        <button type="button" data-view="providers" aria-controls="view-providers"><span class="nav-icon icon-providers" aria-hidden="true"></span>服务诊断</button>
+      </nav>
+    </aside>
+
+    <main id="workspace" class="workspace">
+      <div class="topbar">
+        <span class="topbar-title">管理工作台</span>
+        <div class="account">
+          <span id="account-name" class="account-name"></span>
+          <button type="button" id="logout" class="button button-plain">退出登录</button>
+        </div>
+      </div>
+      <div class="workspace-body">
+        <header class="page-heading">
+          <h1 id="page-title" tabindex="-1">导览体验</h1>
+          <p class="description" id="page-description">在浏览器测试点位触发、讲解播报和景区问答。</p>
+        </header>
+
+        <section id="view-experience" aria-labelledby="page-title">
+          <div class="experience-grid">
+            <section class="pane experience-pane" aria-labelledby="match-heading">
+              <header class="pane-heading">
+                <h2 id="match-heading">定点讲解</h2>
+                <p class="description">选择点位填入坐标，也可手动输入位置。</p>
+              </header>
+              <form id="match-form">
+                <fieldset id="match-fields" class="field-group">
+                  <label>模拟点位<select id="match-point"><option value="">手动输入坐标</option></select></label>
+                  <p class="notice" id="experience-points-notice" role="status"></p>
+                  <div class="field-columns coordinates">
+                    <label>纬度<input id="match-latitude" type="number" min="-90" max="90" step="any" required></label>
+                    <label>经度<input id="match-longitude" type="number" min="-180" max="180" step="any" required></label>
+                    <label>定位误差（米）<input id="match-accuracy" type="number" min="0" step="any" required value="5"></label>
+                  </div>
+                  <div class="action-row">
+                    <button class="button button-primary" type="submit">匹配位置</button>
+                    <span class="input-note">WGS84</span>
+                  </div>
+                </fieldset>
+              </form>
+              <p id="match-notice" class="notice" role="status"></p>
+              <div class="result" id="match-result" hidden>
+                <span id="match-status" class="badge" role="status"></span>
+                <p id="match-detail" class="description"></p>
+                <div id="narration-result" class="result-content" hidden>
+                  <h3 id="result-narration-title"></h3>
+                  <p class="body-text" id="result-narration-text"></p>
+                  <p id="result-narration-motion" class="input-note"></p>
+                  <button id="play-narration" class="button button-secondary" type="button">播放讲解</button>
+                  <audio id="narration-audio" aria-label="讲解语音" controls hidden></audio>
+                </div>
+                <p id="narration-audio-notice" class="notice" role="status"></p>
+              </div>
+            </section>
+
+            <section class="pane experience-pane" aria-labelledby="question-heading">
+              <header class="pane-heading">
+                <h2 id="question-heading">景区问答</h2>
+                <p class="description">输入问题，或将录音转成可编辑的文字。</p>
+              </header>
+              <div class="voice-input">
+                <div class="action-row voice-actions">
+                  <button type="button" id="record" class="button button-secondary" aria-describedby="record-note"><span class="record-dot" aria-hidden="true"></span><span id="record-label">开始录音</span></button>
+                  <label class="button button-secondary file-button">选择音频<input id="audio-file" type="file" aria-describedby="record-note" accept=".wav,.m4a,.webm,audio/wav,audio/mp4,audio/webm"></label>
+                  <button type="button" id="transcribe" class="button button-secondary" disabled>转写录音</button>
+                </div>
+                <p class="input-note" id="record-note">WAV、M4A 或 WebM，最长 30 秒，最大 10 MiB。</p>
+                <p class="input-note file-info" id="audio-file-info" hidden></p>
+                <p id="voice-notice" class="notice" role="status"></p>
+              </div>
+              <form id="question-form">
+                <fieldset id="question-fields" class="field-group">
+                  <label>问题内容<textarea id="question-text" rows="3" required></textarea></label>
+                  <label>关联点位（选填）<select id="question-point"><option value="">不关联点位</option></select></label>
+                  <div class="action-row"><button class="button button-primary" type="submit">提交问题</button></div>
+                </fieldset>
+              </form>
+              <p id="question-notice" class="notice" role="status"></p>
+              <div class="result" id="answer-result" hidden>
+                <span id="answer-status" class="badge" role="status"></span>
+                <p id="answer-text" class="body-text"></p>
+                <div id="answer-sources" hidden>
+                  <h3>资料来源</h3>
+                  <ol class="source-list" id="source-list"></ol>
+                </div>
+                <button id="play-answer" class="button button-secondary" type="button">朗读答复</button>
+                <audio id="answer-audio" aria-label="答复语音" controls hidden></audio>
+                <p id="answer-audio-notice" class="notice" role="status"></p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="view-points" aria-labelledby="page-title" hidden>
+          <div class="editor-grid">
+            <section class="pane records" aria-labelledby="points-heading">
+              <header class="pane-heading list-heading">
+                <h2 id="points-heading">点位列表</h2>
+                <button type="button" id="refresh-points" class="button button-plain">刷新</button>
+              </header>
+              <p id="points-notice" class="notice" role="status"></p>
+              <button type="button" id="new-point" class="button button-secondary new-record">新建点位</button>
+              <ul id="point-list" class="record-list"></ul>
+            </section>
+            <section class="pane editor-pane" aria-labelledby="point-heading">
+              <header class="pane-heading editor-heading">
+                <h2 id="point-heading">新建点位</h2>
+                <span id="point-publication" class="badge" hidden></span>
+              </header>
+              <form id="point-form">
+                <fieldset id="point-fields" class="field-group">
+                  <label>点位名称<input id="point-name" required></label>
+                  <div class="field-columns field-halves" aria-label="WGS84 坐标">
+                    <label>WGS84 纬度<input id="point-latitude" type="number" min="-90" max="90" step="any" required></label>
+                    <label>WGS84 经度<input id="point-longitude" type="number" min="-180" max="180" step="any" required></label>
+                    <label>围栏半径（米）<input id="point-radius" type="number" step="any" required value="30"></label>
+                    <label>匹配优先级<input id="point-priority" type="number" min="-2147483648" max="2147483647" step="1" required value="0"></label>
+                  </div>
+                  <div class="action-row">
+                    <button id="save-point" class="button button-primary" type="submit">保存草稿</button>
+                    <button id="toggle-publication" class="button button-secondary" type="button" hidden>发布点位</button>
+                  </div>
+                  <p class="input-note" id="point-publish-note">先保存为草稿，再填写讲解稿并发布。</p>
+                </fieldset>
+              </form>
+              <p class="notice" id="point-detail-notice" role="status"></p>
+              <section id="narration-editor" class="editor-section" aria-labelledby="narration-heading" hidden>
+                <header class="pane-heading"><h3 id="narration-heading">讲解稿</h3></header>
+                <form id="narration-form">
+                  <fieldset id="narration-fields" class="field-group">
+                    <label>讲解标题<input id="narration-title" required></label>
+                    <label>讲解正文<textarea id="narration-text" rows="6" required></textarea></label>
+                    <label>动作提示（选填）<input id="narration-motion"></label>
+                    <div class="action-row">
+                      <button class="button button-primary" type="submit">保存讲解稿</button>
+                      <button class="button button-secondary" type="button" id="preview-narration">试听当前稿件</button>
+                    </div>
+                  </fieldset>
+                </form>
+                <audio id="preview-audio" aria-label="讲解稿试听语音" controls hidden></audio>
+                <p class="notice" id="narration-notice" role="status"></p>
+              </section>
+            </section>
+          </div>
+        </section>
+
+        <section id="view-knowledge" aria-labelledby="page-title" hidden>
+          <div class="editor-grid">
+            <section class="pane records" aria-labelledby="documents-heading">
+              <header class="pane-heading list-heading">
+                <h2 id="documents-heading">资料列表</h2>
+                <button type="button" id="refresh-documents" class="button button-plain">刷新</button>
+              </header>
+              <p id="documents-notice" class="notice" role="status"></p>
+              <button type="button" id="new-document" class="button button-secondary new-record">新建资料</button>
+              <ul id="document-list" class="record-list"></ul>
+              <div class="list-footer">
+                <h3>检索索引</h3>
+                <p id="knowledge-index" class="description">正在读取索引状态…</p>
+                <button type="button" id="reindex" class="button button-secondary">重建索引</button>
+                <p class="notice" id="reindex-notice" role="status"></p>
+              </div>
+            </section>
+            <section class="pane editor-pane" aria-labelledby="document-heading">
+              <header class="pane-heading editor-heading">
+                <h2 id="document-heading">新建资料</h2>
+                <span id="document-revision" class="badge" hidden></span>
+              </header>
+              <form id="document-form">
+                <fieldset id="document-fields" class="field-group">
+                  <label>资料标题<input id="document-title" required></label>
+                  <label>资料正文<textarea id="document-body" rows="10" aria-describedby="document-body-note" required></textarea></label>
+                  <p class="input-note" id="document-body-note">支持 Markdown 或纯文本。保存后资料进入问答索引。</p>
+                  <label>来源链接（选填）<input id="document-url" type="url" inputmode="url" placeholder="https://" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="请输入 HTTPS 链接"></label>
+                  <fieldset class="linked-points">
+                    <legend>关联点位（可多选）</legend>
+                    <p class="input-note">未关联点位时，资料适用于全景区。</p>
+                    <div id="document-points" class="checkbox-list"></div>
+                  </fieldset>
+                  <div class="action-row">
+                    <button class="button button-primary" type="submit">保存并索引</button>
+                    <button id="delete-document" class="button button-danger" type="button" hidden>删除资料</button>
+                  </div>
+                </fieldset>
+              </form>
+              <p class="notice" id="document-detail-notice" role="status"></p>
+            </section>
+          </div>
+        </section>
+
+        <section id="view-providers" aria-labelledby="page-title" hidden>
+          <div class="pane diagnostics-pane">
+            <header class="pane-heading list-heading">
+              <h2>云服务</h2>
+              <button type="button" class="button button-plain" id="refresh-providers">刷新配置状态</button>
+            </header>
+            <p id="providers-notice" class="notice" role="status"></p>
+            <div id="provider-list" class="provider-list"></div>
+            <div class="list-footer diagnostics-footer">
+              <h3>检索索引</h3>
+              <p class="description" id="provider-index">正在读取索引状态…</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+    <form method="dialog" class="dialog-body">
+      <h2 id="delete-heading">删除资料</h2>
+      <p id="delete-description" class="description"></p>
+      <div class="action-row">
+        <button class="button button-secondary" value="cancel" autofocus>取消</button>
+        <button class="button button-danger button-danger-solid" value="delete">删除资料</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
