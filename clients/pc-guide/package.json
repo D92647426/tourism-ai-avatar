@@ -1,0 +1,8 @@
+{
+  "name": "bjut-pc-guide-avatar",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "esbuild avatar.mjs --bundle --format=esm --minify --legal-comments=inline --outfile=avatar.bundle.mjs", "test": "node --test api.test.mjs"},
+  "dependencies": {"three": "0.183.2"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}
