@@ -396,7 +396,10 @@ function savePoint(publicationChange = false) {
     radius_m: inputNumber("point-radius"),
     priority: inputNumber("point-priority"),
   };
-  if (editing) json.published = published;
+  if (editing) {
+    json.published = published;
+    json.revision = editing.revision;
+  }
   perform("point-detail", "point-detail-notice", "正在保存点位…", async (current) => {
     const path = editing ? resourcePath(pointPath, editing.id) : pointPath;
     const record = await request(path, { method: editing ? "PUT" : "POST", json, admin: true });
@@ -422,12 +425,12 @@ byId("toggle-publication").addEventListener("click", () => savePoint(true));
 byId("narration-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!point) return;
-  const json = { title: inputText("narration-title"), text: inputText("narration-text"), motion: inputText("narration-motion") || null };
+  const json = { title: inputText("narration-title"), text: inputText("narration-text"), motion: inputText("narration-motion") || null, revision: point.revision };
   perform("point-detail", "narration-notice", "正在保存讲解稿…", async (current) => {
-    const saved = await request(`${resourcePath(pointPath, point.id)}/narration`, { method: "PUT", json, admin: true });
+    const { revision, ...narration } = await request(`${resourcePath(pointPath, point.id)}/narration`, { method: "PUT", json, admin: true });
     if (!current()) return;
     if (matchedPointId === point.id) clearMatch();
-    point = { ...point, narration: saved };
+    point = { ...point, revision, narration };
     points = replaceRecord(points, point);
     renderPublication();
     notice("narration-notice", "讲解稿已保存。", "success");
@@ -604,7 +607,7 @@ function renderProviderStatus(providers, index) {
     row.model.textContent = info?.model || "";
     row.model.hidden = !info?.model;
   }
-  const indexLabels = { ready: "索引可用", empty: "索引为空", requires_reindex: "索引需要重建" };
+  const indexLabels = { ready: "索引可用", indexing: "正在建立索引", empty: "索引为空", requires_reindex: "索引需要重建" };
   const status = index ? `${indexLabels[index.state] ?? index.state} · ${index.document_count} 份资料` : "正在读取索引状态…";
   byId("knowledge-index").textContent = status;
   byId("provider-index").textContent = status;

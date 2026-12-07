@@ -3,6 +3,7 @@ import math
 import re
 import sqlite3
 from dataclasses import dataclass
+from threading import Lock
 from uuid import uuid4
 
 from .db import Database
@@ -70,6 +71,7 @@ class Knowledge:
         self.cloud = cloud
         self.signature = signature
         self.minimum_score = minimum_score
+        self._reindex_lock = Lock()
 
     @staticmethod
     def _find(connection: sqlite3.Connection, document_id: str) -> sqlite3.Row:
@@ -156,6 +158,14 @@ class Knowledge:
             connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
 
     def reindex(self, *, pending_only: bool = False) -> int:
+        if not self._reindex_lock.acquire(blocking=False):
+            raise ServiceError(409, "INDEX_IN_PROGRESS", "正在建立知识索引，请稍后刷新。")
+        try:
+            return self._reindex(pending_only)
+        finally:
+            self._reindex_lock.release()
+
+    def _reindex(self, pending_only: bool) -> int:
         query = "SELECT id, title, body, revision, index_signature FROM documents"
         if pending_only:
             query += " WHERE index_signature IS NULL"
@@ -183,7 +193,12 @@ class Knowledge:
                 "SELECT COUNT(*), SUM(CASE WHEN index_signature IS NOT ? THEN 1 ELSE 0 END) FROM documents",
                 (self.signature,),
             ).fetchone()
-        state = "empty" if not count else "requires_reindex" if pending else "ready"
+        if self._reindex_lock.locked():
+            state = "indexing"
+        elif not count:
+            state = "empty"
+        else:
+            state = "requires_reindex" if pending else "ready"
         return {"state": state, "document_count": count}
 
     def retrieve(self, question: str, point_id: str | None) -> list[Evidence]:
@@ -197,6 +212,8 @@ class Knowledge:
         if not rows:
             return []
         if any(row["index_signature"] != self.signature or row["vector"] is None for row in rows):
+            if self._reindex_lock.locked():
+                raise ServiceError(503, "CHAT_UNAVAILABLE", "知识索引正在建立，请稍后重试。")
             raise ServiceError(503, "CHAT_UNAVAILABLE", "知识库索引需要更新，请在管理端重新索引。")
         try:
             [query] = self._vectors([question])

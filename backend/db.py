@@ -75,12 +75,14 @@ class Database:
             connection.execute("PRAGMA journal_mode = WAL")
         with self.write() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (0, 1, 2):
+                raise RuntimeError(f"不支持的数据库版本 {version}。")
             if version == 0:
                 for statement in SCHEMA_V1:
                     connection.execute(statement)
-                connection.execute("PRAGMA user_version = 1")
-            elif version != 1:
-                raise RuntimeError(f"不支持的数据库版本 {version}。")
+            if version < 2:
+                connection.execute("ALTER TABLE points ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
+                connection.execute("PRAGMA user_version = 2")
             if demo_data and not connection.execute("SELECT 1 FROM metadata WHERE key = 'demo-seeded'").fetchone():
                 _seed(connection)
 

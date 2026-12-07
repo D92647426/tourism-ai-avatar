@@ -5,7 +5,9 @@ import shutil
 import tempfile
 import unittest
 import wave
+from dataclasses import replace
 from pathlib import Path
+from threading import Event
 
 from fastapi.testclient import TestClient
 
@@ -89,12 +91,16 @@ class ServiceTests(unittest.TestCase):
         return response.json()["id"]
 
     def set_published(self, point_id, published, **overrides):
-        return self.client.put(self.admin + "/points/" + point_id, headers=self.auth, json=self.point | overrides | {"published": published})
+        path = self.admin + "/points/" + point_id
+        revision = self.client.get(path, headers=self.auth).json()["revision"]
+        return self.client.put(path, headers=self.auth, json=self.point | overrides | {"published": published, "revision": revision})
 
     def write_narration(self, point_id, text):
+        path = self.admin + "/points/" + point_id
+        revision = self.client.get(path, headers=self.auth).json()["revision"]
         response = self.client.put(
-            self.admin + f"/points/{point_id}/narration", headers=self.auth,
-            json={"title": "展亭讲解", "text": text, "motion": "speak"},
+            path + "/narration", headers=self.auth,
+            json={"title": "展亭讲解", "text": text, "motion": "speak", "revision": revision},
         )
         self.assertEqual(response.status_code, 200, response.text)
 
@@ -150,6 +156,25 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.location().json()["point_id"], min(near, other))
         self.set_published(far, True, latitude=far_latitude, priority=1)
         self.assertEqual(self.location().json()["point_id"], far)
+
+    def test_an_old_editor_cannot_republish_a_point_or_overwrite_new_narration(self):
+        point = self.create_point()
+        self.write_narration(point, "第一版讲解。")
+        self.assertEqual(self.set_published(point, True).status_code, 200)
+        path = self.admin + "/points/" + point
+        snapshot = self.client.get(path, headers=self.auth).json()
+        stale_revision = snapshot["revision"]
+        self.assertEqual(self.set_published(point, False).status_code, 200)
+        stale_update = self.client.put(path, headers=self.auth, json=self.point | {
+            "published": True, "radius_m": 100, "revision": stale_revision,
+        })
+        self.assertEqual(stale_update.status_code, 409, stale_update.text)
+        self.assertEqual(self.location().json()["status"], "outside")
+        stale_text = self.client.put(path + "/narration", headers=self.auth, json={
+            "title": "旧窗口", "text": "旧窗口不应覆盖当前稿。", "revision": stale_revision,
+        })
+        self.assertEqual(stale_text.status_code, 409, stale_text.text)
+        self.assertEqual(self.client.get(path, headers=self.auth).json()["narration"]["text"], "第一版讲解。")
 
     def test_admin_requires_login_and_revokes_session(self):
         unauthorized = self.client.get(self.admin + "/points")
@@ -234,3 +259,35 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual({item["name"] for item in response.json()["providers"]}, {"chat", "embedding", "asr", "tts"})
         self.assertNotIn("test-only", response.text)
         self.assertTrue(self.client.post(self.admin + "/providers/chat/check", headers=self.auth).json()["ok"])
+
+    def test_slow_bootstrap_does_not_hold_health_and_reindex_is_not_duplicated(self):
+        started, finished, release = Event(), Event(), Event()
+
+        class SlowCloud(FakeCloud):
+            def embed(self, texts):
+                started.set()
+                try:
+                    if not release.wait(timeout=2):
+                        raise ProviderError("embedding", "timeout")
+                    return super().embed(texts)
+                finally:
+                    finished.set()
+
+        with tempfile.TemporaryDirectory() as data_dir:
+            settings = replace(self.settings, data_dir=Path(data_dir), demo_data=True)
+            with TestClient(create_app(settings, SlowCloud())) as client:
+                try:
+                    self.assertTrue(started.wait(timeout=1))
+                    self.assertFalse(finished.is_set(), "startup waited for remote indexing")
+                    self.assertEqual(client.get("/healthz").status_code, 200)
+                    login = client.post(self.admin + "/auth/login", json={"username": "guide", "password": "test-only-password"})
+                    auth = {"Authorization": f"Bearer {login.json()['access_token']}"}
+                    status = client.get(self.admin + "/providers", headers=auth).json()["index"]
+                    self.assertEqual(status["state"], "indexing")
+                    retry = client.post(self.admin + "/knowledge/reindex", headers=auth)
+                    self.assertEqual(retry.status_code, 409)
+                    self.assertEqual(retry.json()["code"], "INDEX_IN_PROGRESS")
+                finally:
+                    release.set()
+            with TestClient(create_app(replace(settings, demo_data=False), FakeCloud())) as restarted:
+                self.assertEqual(restarted.post(self.mobile + "/chat", json={"message": "从展亭怎么去花园？"}).json()["status"], "answered")

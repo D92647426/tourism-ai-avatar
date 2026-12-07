@@ -30,7 +30,7 @@ def _narration(row: sqlite3.Row) -> dict | None:
 
 
 def _detail(row: sqlite3.Row) -> dict:
-    fields = ("id", "name", "latitude", "longitude", "radius_m", "priority")
+    fields = ("id", "name", "latitude", "longitude", "radius_m", "priority", "revision")
     return {field: row[field] for field in fields} | {
         "coordinate_system": "WGS84", "published": bool(row["published"]), "narration": _narration(row),
     }
@@ -38,6 +38,11 @@ def _detail(row: sqlite3.Row) -> dict:
 
 def _point_not_found() -> ServiceError:
     return ServiceError(404, "POINT_NOT_FOUND", "该点位不可用。")
+
+
+def _ensure_revision(row: sqlite3.Row, revision: int) -> None:
+    if row["revision"] != revision:
+        raise ServiceError(409, "EDIT_CONFLICT", "点位或讲解稿已更新，请重新打开该点位后编辑。")
 
 
 class Guide:
@@ -71,23 +76,26 @@ class Guide:
     def update_point(self, point_id: str, point: PointUpdate) -> dict:
         with self.database.write() as connection:
             current = self._point(connection, point_id)
+            _ensure_revision(current, point.revision)
             if point.published and not (current["narration_text"] or "").strip():
                 raise ServiceError(422, "NARRATION_REQUIRED", "请先保存讲解稿，再发布点位。")
             connection.execute(
-                "UPDATE points SET name = ?, latitude = ?, longitude = ?, radius_m = ?, priority = ?, published = ? WHERE id = ?",
+                """UPDATE points SET name = ?, latitude = ?, longitude = ?, radius_m = ?, priority = ?,
+                          published = ?, revision = revision + 1 WHERE id = ?""",
                 (point.name, point.latitude, point.longitude, point.radius_m, point.priority, point.published, point_id),
             )
             return _detail(self._point(connection, point_id))
 
     def save_narration(self, point_id: str, narration: NarrationInput) -> dict:
         with self.database.write() as connection:
-            self._point(connection, point_id)
+            _ensure_revision(self._point(connection, point_id), narration.revision)
             connection.execute(
                 """INSERT INTO narrations (point_id, title, text, motion) VALUES (?, ?, ?, ?)
                     ON CONFLICT(point_id) DO UPDATE SET title = excluded.title, text = excluded.text, motion = excluded.motion""",
                 (point_id, narration.title, narration.text, narration.motion),
             )
-        return {"point_id": point_id, **narration.model_dump()}
+            connection.execute("UPDATE points SET revision = revision + 1 WHERE id = ?", (point_id,))
+        return {"point_id": point_id, **narration.model_dump(exclude={"revision"}), "revision": narration.revision + 1}
 
     def public_points(self) -> list[dict]:
         with self.database.read() as connection:

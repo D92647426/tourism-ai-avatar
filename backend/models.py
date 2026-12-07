@@ -7,6 +7,7 @@ ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,63}$"
 ResourceId = Annotated[str, StringConstraints(pattern=ID_PATTERN)]
 NonEmptyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 SpeechText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1500)]
+Revision = Annotated[int, Field(ge=1, strict=True)]
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False, strict=True)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False, strict=True)]
 
@@ -34,12 +35,14 @@ class PointInput(BaseModel):
 
 class PointUpdate(PointInput):
     published: Annotated[bool, Field(strict=True)]
+    revision: Revision
 
 
 class NarrationInput(BaseModel):
     title: NonEmptyName
     text: SpeechText
     motion: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)] | None = None
+    revision: Revision
 
 
 class DocumentInput(BaseModel):
@@ -50,7 +53,7 @@ class DocumentInput(BaseModel):
 
 
 class DocumentUpdate(DocumentInput):
-    revision: Annotated[int, Field(ge=1, strict=True)]
+    revision: Revision
 
 
 class ChatInput(BaseModel):

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -31,17 +32,23 @@ def create_app(settings: Settings | None = None, providers: CloudProviders | Non
     guide = Guide(database)
     knowledge = Knowledge(database, cloud, settings.embedding_signature, settings.rag_min_score)
 
+    async def index_demo_material() -> None:
+        try:
+            await run_in_threadpool(knowledge.reindex, pending_only=True)
+        except ServiceError as error:
+            LOGGER.warning("Initial knowledge indexing incomplete: %s", error.code)
+
     @asynccontextmanager
     async def lifespan(_application: FastAPI):
+        initialization = None
         try:
             await run_in_threadpool(database.initialize, settings.demo_data)
             if settings.embedding.configured:
-                try:
-                    await run_in_threadpool(knowledge.reindex, pending_only=True)
-                except ServiceError as error:
-                    LOGGER.warning("Initial knowledge indexing incomplete: %s", error.code)
+                initialization = asyncio.create_task(index_demo_material())
             yield
         finally:
+            if initialization is not None:
+                await initialization
             if providers is None:
                 await run_in_threadpool(cloud.close)
 

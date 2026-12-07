@@ -31,13 +31,15 @@
 | --- | --- | --- |
 | ADM-01 | `POST /api/v1/admin/auth/login` | `username`、`password` 换取令牌与有效期 |
 | ADM-02 | `GET` / `POST /api/v1/admin/points` | 列表 / 创建未发布点位，字段包括名称、坐标、半径和优先级 |
-| ADM-03 | `GET` / `PUT /api/v1/admin/points/{point_id}` | 读取点位详情 / 更新位置和 `published` |
-| ADM-04 | `PUT /api/v1/admin/points/{point_id}/narration` | 更新 `title`、`text` 和可空 `motion` |
+| ADM-03 | `GET` / `PUT /api/v1/admin/points/{point_id}` | 读取点位详情 / 携带当前 `revision` 更新位置和 `published` |
+| ADM-04 | `PUT /api/v1/admin/points/{point_id}/narration` | 携带点位的 `revision` 更新 `title`、`text` 和可空 `motion` |
 | ADM-05 | `GET` / `POST /api/v1/admin/knowledge/documents` | 列表 / 用标题、正文、来源和关联点位新建资料 |
 | ADM-06 | `GET` / `PUT` / `DELETE /api/v1/admin/knowledge/documents/{document_id}` | 读取 / 用返回的 `revision` 更新 / 删除知识条目 |
 | ADM-08 | `POST /api/v1/admin/knowledge/reindex` | 按当前向量配置重建全部索引，返回 `indexed` |
 | ADM-09 | `GET /api/v1/admin/providers`、`POST /api/v1/admin/providers/{capability}/check` | 查看服务和索引状态，逐项校验 `chat`、`embedding`、`asr`、`tts` |
 | ADM-10 | `DELETE /api/v1/admin/auth/session` | 撤销当前令牌，返回 `204` |
+
+保存点位或讲解时返回新的 `revision`。旧版本返回 `409 EDIT_CONFLICT`，编辑器可重新打开对应点位读取新数据。
 
 ## 接口匹配
 
