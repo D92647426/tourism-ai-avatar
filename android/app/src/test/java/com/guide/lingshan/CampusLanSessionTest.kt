@@ -51,7 +51,7 @@ class CampusLanSessionTest {
             server.enqueue(MockResponse().addHeader("Content-Type", "application/json").setBody(wav))
             server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "/must-not-follow"))
             server.start()
-            val session = CampusLanSession(server.url("/").uri()) { java.util.Base64.getEncoder().encodeToString(it) }
+            val session = CampusLanSession(server.url("/").toUri()) { java.util.Base64.getEncoder().encodeToString(it) }
             val ok = session.request("wav", path, null)
             assertEquals(200, ok.getInt("status"))
             assertArrayEquals(wav.toByteArray(), java.util.Base64.getDecoder().decode(ok.getJSONObject("data").getString("wav")))
