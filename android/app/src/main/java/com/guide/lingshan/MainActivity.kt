@@ -1,6 +1,7 @@
 package com.guide.lingshan
 
 import android.Manifest
+import android.app.ActivityManager
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,6 +16,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -30,8 +32,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import com.guide.lingshan.databinding.ActivityMainBinding
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -81,6 +82,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private var webMicRequest: PermissionRequest? = null
+    private val requestWebMicLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val request = webMicRequest
+            webMicRequest = null
+            if (request != null) {
+                if (granted && pageAlive && binding.webView.url == CampusLanBridge.APP_PAGE)
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                else request.deny()
+            }
+        }
+
     private val requestLocationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             locationCallback?.let { (origin, callback) -> callback.invoke(origin, hasLocationPermission(), false) }
@@ -97,7 +110,8 @@ class MainActivity : AppCompatActivity() {
         } else if (uri.scheme == "content") {
             val token = UUID.randomUUID().toString()
             pickedAvatar.set(token to uri)
-            sendToJs("window.onAvatarModelPicked?.(" + JSONObject.quote("/local-avatar/" + token) + ")")
+            sendToJs("window.onAvatarModelPicked?.(" + JSONObject.quote("/local-avatar/" + token) +
+                "," + avatarBudget() + ")")
         } else {
             sendToJs("window.onAvatarModelPicked?.(null)")
         }
@@ -119,26 +133,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun avatarBudget(): Int {
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        // Leave the existing lightweight limit on low-memory devices.
+        return if (!manager.isLowRamDevice && !info.lowMemory && info.totalMem >= 5L * 1024 * 1024 * 1024)
+            160 * 1024 * 1024 else 32 * 1024 * 1024
+    }
+
     private fun avatarResponse(path: String): WebResourceResponse {
         fun failure(status: Int, reason: String) = WebResourceResponse("text/plain", "UTF-8", status, reason, emptyMap(), null)
         val selected = pickedAvatar.get() ?: return failure(404, "Not Found")
         if (path != "/local-avatar/" + selected.first || !pickedAvatar.compareAndSet(selected, null)) {
             return failure(404, "Not Found")
         }
-        val limit = 32 * 1024 * 1024
+        val limit = avatarBudget()
         return try {
-            contentResolver.openInputStream(selected.second)?.use { stream ->
-                val bytes = ByteArrayOutputStream()
-                val chunk = ByteArray(64 * 1024)
-                while (true) {
-                    val count = stream.read(chunk)
-                    if (count < 0) break
-                    if (bytes.size() + count > limit) return failure(413, "Payload Too Large")
-                    bytes.write(chunk, 0, count)
+            val afd = contentResolver.openAssetFileDescriptor(selected.second, "r") ?: return failure(404, "Not Found")
+            val length = afd.length
+            if (length > limit) {
+                afd.close()
+                return failure(413, "Payload Too Large")
+            }
+            val stream = try { afd.createInputStream() } catch (error: Exception) { afd.close(); throw error }
+            // Stream to WebView instead of keeping a second full copy of the user's model in Kotlin.
+            val bounded = object : FilterInputStream(stream) {
+                var received = 0L
+                private fun track(n: Int): Int {
+                    if (n > 0) received += n
+                    if (received > limit) {
+                        close()
+                        throw java.io.IOException("GLB exceeds preview budget")
+                    }
+                    return n
                 }
-                WebResourceResponse("model/gltf-binary", null, 200, "OK",
-                    mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes.toByteArray()))
-            } ?: failure(404, "Not Found")
+                override fun read() = super.read().also { if (it >= 0) track(1) }
+                override fun read(b: ByteArray, off: Int, len: Int) = track(super.read(b, off, len))
+                override fun skip(n: Long): Long {
+                    val skipped = super.skip(minOf(n, limit - received + 1))
+                    if (skipped > 0) track(skipped.toInt())
+                    return skipped
+                }
+            }
+            val headers = mutableMapOf("Cache-Control" to "no-store")
+            if (length >= 0) headers["Content-Length"] = length.toString()
+            WebResourceResponse("model/gltf-binary", null, 200, "OK", headers, bounded)
         } catch (_: Exception) {
             failure(404, "Not Found")
         }
@@ -181,6 +221,26 @@ class MainActivity : AppCompatActivity() {
             addJavascriptInterface(LocalAvatarPicker(), "AndroidAvatarModel")
 
             webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    if (!pageAlive || url != CampusLanBridge.APP_PAGE ||
+                        request.origin.toString().trimEnd('/') != CampusLanBridge.APP_ORIGIN ||
+                        request.resources.toSet() != setOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                        request.deny()
+                        return
+                    }
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    else if (webMicRequest == null) {
+                        webMicRequest = request
+                        requestWebMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    } else request.deny()
+                }
+
+                override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                    if (webMicRequest === request) webMicRequest = null
+                }
+
+
                 override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
                     if (origin.trimEnd('/') != CampusLanBridge.APP_ORIGIN || !pageAlive) {
                         callback.invoke(origin, false, false)
@@ -706,6 +766,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // 先禁用 JS 回调（避免 WebView destroy 后 evaluateJavascript），再停止引擎。
         pageAlive = false
+        webMicRequest?.deny()
+        webMicRequest = null
         lan.close()
         locationCallback?.let { (origin, callback) -> callback.invoke(origin, false, false) }
         locationCallback = null

@@ -3,7 +3,7 @@
     'use strict';
     var byId = function (id) { return document.getElementById(id); };
     var input = byId('campusInput'), service = CampusMobile.create(window.CampusLan);
-    var catalog, scene, environment, lab, localGuide, voice, activeQuestion, activeNarration;
+    var catalog, scene, environment, lab, localGuide, voice, activeQuestion, activeNarration, cloudVoice;
     var disposed = false, arrivalEnabled = false, serviceOnline = false, checking = false;
     var connectionProbe = null;
     var currentCard = null, queuedCard = null, manualPoint = null, failedQuestion = null;
@@ -25,7 +25,7 @@
     function visible() { return !disposed && !document.hidden && window.CampusAppActive !== false; }
     function requestBusy() { return !environment || !!activeQuestion || disposed; }
     function canSpeak() {
-        return visible() && !requestBusy() && !voice.busy() && !lab.isOpen()
+        return visible() && !requestBusy() && !voice.busy() && !cloudVoice?.busy() && !lab.isOpen()
             && !(document.activeElement === input && input.value.trim());
     }
 
@@ -85,6 +85,7 @@
     }
 
     function updateControls() {
+        cloudVoice?.refresh();
         byId('sendMessage').disabled = requestBusy();
         byId('voiceInput').disabled = requestBusy();
         byId('arrivalToggle').disabled = !environment;
@@ -126,6 +127,7 @@
 
     function renderReply(reply, message) {
         lastReply = reply.reply;
+        cloudVoice?.setAnswer(reply.status === 'answered' ? reply.reply : null);
         if (serviceOnline) byId('appConnection').textContent =
             reply.status === 'answered' ? '问答接口已返回带来源的回答' : '问答接口已响应 · 试一个校园问题验证资料';
         byId('campusReply').replaceChildren(CampusScene.element('span',reply.reply,'reply-text'));
@@ -170,14 +172,14 @@
         if (input.value.trim() === message) { input.value = ''; saveDraft(); }
         byId('userMessage').textContent = '你说 ' + message; byId('userMessage').hidden = false;
         byId('requestStatus').textContent = '正在查找导览资料…';
-        actions.begin(message); voice.stop(); voice.activity('thinking'); updateControls();
+        cloudVoice?.stop(); actions.begin(message); voice.stop(); voice.activity('thinking'); updateControls();
         var point = environment.snapshot().simulated ? null : manualPoint || guide.current();
         try {
             var result = await service.ask(message,point,controller.signal);
             if (!activeQuestion || activeQuestion.controller !== controller || disposed) return;
             activeQuestion = null;
             renderReply(result,message); byId('requestStatus').textContent = '';
-            voice.speak(lastReply);
+            if (!cloudVoice) voice.speak(lastReply);
         } catch (failure) {
             if (!activeQuestion || activeQuestion.controller !== controller || disposed) return;
             activeQuestion = null; failedQuestion = message;
@@ -209,9 +211,13 @@
             voice = CampusVoice.create({avatar:avatar,get:function () { return Promise.resolve({voiceType:'auto'}); },
                 onActivity:readQueuedCard,isRequestBusy:requestBusy,readDraft:function () { return input.value; },
                 onDraft:function (value) { input.value = value.slice(0,500); saveDraft(); },onSubmit:submit});
+            cloudVoice = CampusCloudVoice.create({service:service,online:function(){return serviceOnline;},
+                busy:requestBusy,draft:function(){return input.value;},
+                setDraft:function(text){input.value=Array.from(text).slice(0,500).join('');saveDraft();},
+                canPlay:voice.canPlay,stopSystem:voice.stop,state:voice.activity,cloudSpeaking:voice.cloudSpeaking});
             environment = CampusEnvironment.create({catalog:catalog,get:function () { return Promise.resolve({status:'unavailable'}); },
                 onBoundary:function () {
-                    cancelQuestion(true); cancelNarration(); manualPoint = null; guide.reset(); showCard(null); return true;
+                    cloudVoice?.stop(); cancelQuestion(true); cancelNarration(); manualPoint = null; guide.reset(); showCard(null); return true;
                 },isBusy:function () { return requestBusy() || !!input.value.trim() || voice.busy() || !!lab && lab.isOpen(); },
                 onEnvironment:onEnvironment,onQuiet:voice.setQuiet,onAccept:submit});
             lab = CampusLocationLab.create({catalog:catalog,environment:environment,onState:function () { environment.update(); }});
@@ -277,25 +283,30 @@
             scene.render({sceneAction:{type:'SHOW_PLACE',placeIds:[currentCard.localPlaceId]},context:environment.snapshot()});
         }
     });
+    ['stopSpeech','soundToggle','voiceInput'].forEach(function(id){
+        byId(id).addEventListener('click',function(){
+            if(cloudVoice?.busy()) cloudVoice.stop();
+        },true);
+    });
     byId('replaySpeech').addEventListener('click',function () {
-        if (!requestBusy()) { voice.stop(); voice.speak(lastReply); }
+        if (!requestBusy()) { cloudVoice?.stop(); voice.stop(); voice.speak(lastReply); }
     });
     byId('newConversation').addEventListener('click',function () {
         if (requestBusy()) return;
-        voice.stop(); actions.reset(); scene.clear(); failedQuestion = null;
+        cloudVoice?.setAnswer(null); voice.stop(); actions.reset(); scene.clear(); failedQuestion = null;
         lastReply = greeting; byId('greeting').textContent = greeting;
         byId('campusReply').textContent = '想去哪里，或有什么事要办？';
         byId('referenceLinks').replaceChildren(); byId('userMessage').hidden = true;
         byId('replyMode').textContent = ''; byId('requestStatus').textContent = ''; updateControls();
     });
     function onVisibility() {
-        if (!visible()) { guide.suspend(); cancelNarration(); }
+        if (!visible()) { guide.suspend(); cancelNarration(); if (!cloudVoice?.awaitingPermission?.()) cloudVoice?.stop(); }
     }
     document.addEventListener('visibilitychange',onVisibility);
     window.addEventListener('campus-app-visibility',onVisibility);
     window.addEventListener('pagehide',function () {
         disposed = true; if (connectionProbe) connectionProbe.abort();
-        cancelQuestion(true); cancelNarration(); guide.reset(); service.destroy();
+        cloudVoice?.stop(); cancelQuestion(true); cancelNarration(); guide.reset(); service.destroy();
         if (lab) lab.destroy(); if (environment) environment.destroy(); if (scene) scene.destroy();
         if (voice) voice.destroy(); actions.destroy(); wardrobe.destroy(); avatar.destroy();
     });

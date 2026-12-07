@@ -1,5 +1,6 @@
 package com.guide.lingshan
 
+import android.util.Base64
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -51,10 +52,16 @@ internal class CampusLanBridge {
         WebViewCompat.addWebMessageListener(view, "CampusLan", setOf(APP_ORIGIN)) { _, message, origin, main, proxy ->
             if (closed || !main || origin.toString().trimEnd('/') != APP_ORIGIN) return@addWebMessageListener
             val data = message.data ?: return@addWebMessageListener
-            if (data.length > 25000) return@addWebMessageListener
+            // A normal JSON request is small; only the recording path accepts a bounded larger message.
+            if (data.length > 720000) return@addWebMessageListener
             val request = try { JSONObject(data) } catch (_: Exception) { return@addWebMessageListener }
             val id = request.optString("id")
             if (!id.matches(Regex("[A-Za-z0-9_-]{1,120}"))) return@addWebMessageListener
+            val path = request.optString("path")
+            if (data.length > 25000 && path != CampusSpeechTransport.TRANSCRIBE) {
+                proxy.postMessage(reply(id, 413, "REQUEST_TOO_LARGE").toString())
+                return@addWebMessageListener
+            }
             val owner = session
             if (owner == null) {
                 proxy.postMessage(reply(id, 503, "CAMPUS_SERVICE_UNAVAILABLE").toString())
@@ -62,7 +69,9 @@ internal class CampusLanBridge {
             }
             try {
                 pool.execute {
-                    val answer = owner.request(id, request.optString("path"), request.optJSONObject("body"))
+                    val answer = if (path in setOf(CampusSpeechTransport.TRANSCRIBE, CampusSpeechTransport.SYNTHESIZE))
+                        owner.speech(id, path, request.optJSONObject("body"))
+                    else owner.request(id, path, request.optJSONObject("body"))
                     view.post { if (!closed && session === owner) proxy.postMessage(answer.toString()) }
                 }
             } catch (_: RejectedExecutionException) {
@@ -87,6 +96,30 @@ private fun reply(id: String, status: Int, code: String? = null, data: JSONObjec
 internal class CampusLanSession(private val origin: URI) {
     private val narration = Regex("/api/v1/mobile/points/[a-z0-9][a-z0-9-]{0,63}/narration")
     private val reads = setOf("/healthz", "/api/v1/mobile/points")
+    private val speech = CampusSpeechTransport(origin)
+
+    fun speech(id: String, path: String, body: JSONObject?): JSONObject {
+        if (body == null) return reply(id, 422, "INVALID_REQUEST")
+        val response = try {
+            when (path) {
+                CampusSpeechTransport.TRANSCRIBE -> {
+                    val data = body.optString("audio_base64")
+                    if (data.length !in 1..699052) return reply(id, 413, "AUDIO_TOO_LARGE")
+                    speech.transcribe(Base64.decode(data, Base64.NO_WRAP), body.optString("mime"))
+                }
+                CampusSpeechTransport.SYNTHESIZE -> speech.synthesize(body.optString("text"))
+                else -> return reply(id, 400, "CAMPUS_ENDPOINT_UNAVAILABLE")
+            }
+        } catch (_: IllegalArgumentException) {
+            return reply(id, 422, "INVALID_AUDIO")
+        } catch (_: Exception) {
+            return reply(id, 503, "SPEECH_UNAVAILABLE")
+        }
+        val json = response.wav?.let { JSONObject().put("wav_base64", Base64.encodeToString(it, Base64.NO_WRAP)) }
+            ?: response.json
+        return reply(id, response.status, json?.optString("code")?.takeIf(String::isNotBlank), json)
+    }
+
     private val writes = setOf("/api/v1/mobile/chat", "/api/v1/mobile/geofences/match")
 
     /** Forward only the JSON paths in OPS-01 and MOB-01 through MOB-04 of the mobile contract. */
