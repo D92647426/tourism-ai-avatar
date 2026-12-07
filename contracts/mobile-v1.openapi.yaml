@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: 数字人旅游助手手机端 API
-  version: 0.1.0
-  description: 首版联调草案。实际服务已提供 GET /healthz，其余路径可通过示例模拟。
+  version: 0.2.0
+  description: 手机 App 与 PC 体验页共享的导览、RAG 和语音接口。
 servers:
   - url: http://127.0.0.1:8000
     description: 本机服务端
@@ -107,12 +107,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Narration'
               examples:
-                textOnly:
+                published:
                   value:
                     point_id: demo-pavilion
                     title: 示例展亭
                     text: 欢迎来到示例展亭。沿着右侧步道可以到达示例花园。
-                    audio_url: null
+                    audio_url: /api/v1/mobile/points/demo-pavilion/narration/audio
                     motion: speak
         '404':
           $ref: '#/components/responses/PointNotFound'
@@ -167,34 +167,119 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
               example: {code: CHAT_UNAVAILABLE, message: 问答服务暂不可用，请稍后重试。}
-  /api/v1/media/{asset_id}:
+  /api/v1/mobile/points/{point_id}/narration/audio:
     get:
       tags: [mobile]
-      operationId: getPublishedAudio
-      summary: 播放已发布讲解的预录音频（可选能力）
+      operationId: getNarrationAudio
+      summary: 按当前讲解稿合成语音
       parameters:
-        - name: asset_id
+        - name: point_id
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/ResourceId'
       responses:
         '200':
-          description: MP3 音频
-          content:
-            audio/mpeg:
-              schema: {type: string, format: binary}
+          $ref: '#/components/responses/WavAudio'
         '404':
-          description: 音频不存在或没有发布的讲解引用该音频
+          $ref: '#/components/responses/PointNotFound'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SpeechUnavailable'
+  /api/v1/mobile/speech/transcriptions:
+    post:
+      tags: [mobile]
+      operationId: transcribeSpeech
+      summary: 将一段录音转写为文字
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: WAV、M4A 或 WebM 录音，最多 30 秒及 10 MiB
+      responses:
+        '200':
+          description: 识别出的文本，可以提交到问答接口
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: {type: string, minLength: 1}
+              example: {text: 从展亭怎么去花园？}
+        '413':
+          description: 上传录音超出大小限制
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
-              example: {code: MEDIA_NOT_FOUND, message: 该讲解音频不可用。}
+              example: {code: AUDIO_TOO_LARGE, message: 录音大小超过 10 MiB。}
+        '415':
+          description: 请求需使用 multipart/form-data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {code: UNSUPPORTED_MEDIA_TYPE, message: 请使用 multipart/form-data 上传录音文件。}
+        '422':
+          description: 音频无效、音量太低、超时长或缺少 file 字段
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                invalid:
+                  value: {code: INVALID_AUDIO, message: 请上传有效的 WAV、M4A 或 WebM 录音。}
+                silent:
+                  value: {code: AUDIO_SILENT, message: 录音音量太低，请靠近麦克风重试。}
+                long:
+                  value: {code: AUDIO_TOO_LONG, message: 单条录音最长为 30 秒。}
+        '503':
+          $ref: '#/components/responses/SpeechUnavailable'
+  /api/v1/mobile/speech/synthesize:
+    post:
+      tags: [mobile]
+      operationId: synthesizeSpeech
+      summary: 把回答或预览文稿合成 WAV
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, minLength: 1, maxLength: 1500, pattern: '\S'}
+            example: {text: 沿示例展亭右侧步道前往花园。}
+      responses:
+        '200':
+          $ref: '#/components/responses/WavAudio'
         '422':
           $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SpeechUnavailable'
 components:
   responses:
+    WavAudio:
+      description: WAV 音频数据
+      content:
+        audio/wav:
+          schema: {type: string, format: binary}
+    SpeechUnavailable:
+      description: 云语音服务或本机录音解码器暂不可用
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {code: SPEECH_UNAVAILABLE, message: 云服务暂不可用，请稍后重试。}
     InvalidRequest:
       description: 参数格式或字段值不符合契约
       content:
@@ -255,9 +340,8 @@ components:
         text: {type: string, minLength: 1}
         audio_url:
           type: string
-          nullable: true
-          pattern: '^/api/v1/media/[a-z0-9][a-z0-9-]{0,63}$'
-          description: 以 App 的 Base URL 为源解析。为 null 时直接用设备 TTS。
+          pattern: '^/api/v1/mobile/points/[a-z0-9][a-z0-9-]{0,63}/narration/audio$'
+          description: 以 App 的 Base URL 为源解析。请求此地址时按当前讲解稿生成 WAV。
         motion:
           type: string
           nullable: true
