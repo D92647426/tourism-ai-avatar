@@ -14,6 +14,16 @@
         <div class="appearance-heading"><h2 id="appearanceTitle">燕小北的衣橱</h2><button id="closeAppearance" class="text-button" type="button" aria-label="关闭形象选择">关闭</button></div>
         <div id="appearanceChoices" class="appearance-choices" role="group" aria-label="选择衣装"></div>
         <p id="appearanceStatus" class="appearance-status" role="status">在这台设备记住你的选择</p>
+        <div class="action-heading"><h3>3D 模型</h3></div>
+        <div class="avatar-model-controls">
+            <label>导入 GLB <input id="avatarModelFile" type="file" accept=".glb,model/gltf-binary"></label>
+            <button id="avatarNativeModelPicker" type="button" class="text-button" hidden>导入 GLB</button>
+            <button id="avatarModelYanxiaobei3d" type="button" class="text-button">切换到 3D 燕小北</button>
+            <button id="avatarModelBuiltin" type="button" class="text-button" hidden>切换到企鹅</button>
+            <button id="avatarModelTurn" type="button" class="text-button" disabled>转一转</button>
+            <button id="avatarModelReset" type="button" class="text-button" disabled>切回燕小北</button>
+        </div>
+        <p id="avatarModelStatus" class="appearance-status" role="status">模型只在这台设备加载，不会上传。</p>
         <div class="action-heading"><h3>动作与表情</h3><button id="actionAutoToggle" class="text-button" type="button" aria-pressed="true">跟随对话</button></div>
         <div id="actionChoices" class="action-choices" role="group" aria-label="预览燕小北动作"></div>
         <p id="actionStatus" class="appearance-status" role="status">自然待机 · 跟随对话</p>
@@ -43,7 +53,7 @@
             <div id="campusChoices" class="choices" role="group" aria-label="接下来可以聊"></div>
             <div id="referenceLinks" class="references"></div>
             <p id="requestStatus" class="request-status" role="status"></p>
-            <div class="request-actions"><button id="retryRequest" class="text-button" type="button" hidden>重试这条消息</button><button id="cancelRequest" class="text-button" type="button" hidden>取消等待</button><button id="reloadContext" class="text-button" type="button" hidden>重新连接</button></div>
+            <div class="request-actions"><button id="retryRequest" class="text-button" type="button" hidden>重试这条消息</button><button id="cancelRequest" class="text-button" type="button" hidden>取消等待</button><button id="reloadContext" class="text-button" type="button">测试连接</button></div>
             <form id="campusForm" class="composer">
                 <label class="sr-only" for="campusInput">想去哪里，或有什么事要办？</label>
                 <textarea id="campusInput" rows="1" maxlength="500" placeholder="想去哪里，或有什么事要办？"></textarea>
@@ -131,5 +141,6 @@
     <script src="/js/campus-mobile.js"></script>
     <script src="/js/campus-server-guide.js"></script>
     <script src="/js/campus-app.js"></script>
+    <script src="/js/campus-imported-avatar.js"></script>
 </body>
 </html>

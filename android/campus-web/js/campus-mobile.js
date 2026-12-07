@@ -2,6 +2,7 @@
 (function (root) {
     'use strict';
     var base = '/api/v1/mobile';
+    var connectionTimeout = 6000, requestTimeout = 24500;
     var resourceId = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
     function create(bridge) {
@@ -21,12 +22,12 @@
             if (done) done(reply);
         };
 
-        async function web(path, body, signal) {
+        async function web(path, body, signal, deadline) {
             var controller = new AbortController();
             function abort() { controller.abort(); }
             if (signal && signal.aborted) abort();
             if (signal) signal.addEventListener('abort',abort,{once:true});
-            var timer = setTimeout(abort,24500);
+            var timer = setTimeout(abort,deadline);
             try {
                 var response = await root.fetch(path,body === undefined ? {signal:controller.signal} : {
                     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal
@@ -35,22 +36,28 @@
                 try { data = await response.json(); } catch (_) {}
                 if (!response.ok || !data) throw error(data && data.code || 'CAMPUS_SERVICE_UNAVAILABLE',response.status);
                 return data;
+            } catch (failure) {
+                if (signal && signal.aborted) throw error('CAMPUS_REQUEST_ABORTED',0);
+                if (controller.signal.aborted) throw error('CAMPUS_SERVICE_TIMEOUT',503);
+                if (failure.code) throw failure;
+                throw error('CAMPUS_SERVICE_UNAVAILABLE',503);
             } finally {
                 clearTimeout(timer); if (signal) signal.removeEventListener('abort',abort);
             }
         }
 
-        function remote(path, body, signal) {
+        function remote(path, body, signal, deadline) {
+            deadline = deadline || requestTimeout;
             if (disposed) return Promise.reject(error('CAMPUS_SERVICE_UNAVAILABLE',503));
             if (!bridge) {
                 if (root.location.origin === 'https://appassets.androidplatform.net') {
-                    return Promise.reject(error('CAMPUS_SERVICE_UNAVAILABLE',503));
+                    return Promise.reject(error('CAMPUS_BRIDGE_UNAVAILABLE',503));
                 }
-                return web(path,body,signal);
+                return web(path,body,signal,deadline);
             }
             return new Promise(function (resolve,reject) {
                 var id = nonce + '-' + (++sequence);
-                var timer = setTimeout(function () { finish(null,error('CAMPUS_SERVICE_TIMEOUT',503)); },24500);
+                var timer = setTimeout(function () { finish(null,error('CAMPUS_SERVICE_TIMEOUT',503)); },deadline);
                 function abort() { finish(null,error('CAMPUS_REQUEST_ABORTED',0)); }
                 function finish(reply, problem) {
                     waiting.delete(id); clearTimeout(timer);
@@ -67,14 +74,22 @@
             });
         }
 
-        async function status() {
+        async function checkConnection(signal) {
             try {
-                return (await remote('/healthz')).status === 'ok';
-            } catch (_) { return false; }
+                var health = await remote('/healthz',undefined,signal,connectionTimeout);
+                if (health.status === 'ok') return {ready:true};
+                return {ready:false,reason:'INVALID_HEALTH_RESPONSE'};
+            } catch (failure) {
+                return {ready:false,reason:failure.code,status:failure.status};
+            }
         }
 
-        async function points() {
-            var data = await remote(base + '/points');
+        async function status() {
+            return (await checkConnection()).ready;
+        }
+
+        async function points(signal) {
+            var data = await remote(base + '/points',undefined,signal,connectionTimeout);
             if (!Array.isArray(data.items)) throw error('INVALID_CAMPUS_RESPONSE',502);
             return data.items.filter(function (item) { return item && typeof item.id === 'string'
                 && resourceId.test(item.id) && typeof item.name === 'string' && item.name.trim(); });
@@ -101,7 +116,8 @@
                 result = await remote(base + '/chat',{message:message},signal);
             }
             var sourcesValid = Array.isArray(result.sources) && result.sources.every(function (source) {
-                return source && typeof source.title === 'string' && source.title.trim()
+                return source && typeof source.document_id === 'string' && resourceId.test(source.document_id)
+                    && typeof source.title === 'string' && source.title.trim()
                     && typeof source.excerpt === 'string' && source.excerpt.trim();
             });
             if (!['answered','out_of_scope','no_answer'].includes(result.status) || typeof result.reply !== 'string'
@@ -111,7 +127,7 @@
             return result;
         }
 
-        return {status:status,points:points,narration:narration,ask:ask,
+        return {status:status,checkConnection:checkConnection,points:points,narration:narration,ask:ask,
             match:function (fix, signal) { return remote(base + '/geofences/match',fix,signal); },
             destroy:function () {
                 disposed = true;
@@ -120,5 +136,27 @@
             }};
     }
 
-    root.CampusMobile = {create:create};
+    function connectionHint(result) {
+        if (result.ready) return '服务已连通 · 发一条问题检查知识库';
+        if (result.reason === 'CAMPUS_SERVICE_TIMEOUT') return '检测超时 · 检查地址、端口和同一 Wi-Fi';
+        if (result.reason === 'INVALID_HEALTH_RESPONSE' || result.status === 404) return '地址可访问，但不是预期的校园服务 · 检查服务地址';
+        if (result.reason === 'CAMPUS_BRIDGE_UNAVAILABLE') return '本地导览可用 · 当前 Android WebView 不支持问答连接';
+        return '连接未成功 · 检查地址、端口和同一 Wi-Fi；本地导览仍可用';
+    }
+
+    function questionFailureHint(failure) {
+        var hints = {
+            CHAT_UNAVAILABLE:'服务器已连接，但知识库或模型暂不可用，草稿已保留。',
+            CAMPUS_SERVICE_TIMEOUT:'问答等待超时，草稿已保留。可测试连接后重试。',
+            CAMPUS_SERVICE_UNAVAILABLE:'问答暂时连不上，草稿已保留。可检查网络后重试。',
+            CAMPUS_SERVICE_BUSY:'问答请求较多，草稿已保留。请稍后重试。',
+            INVALID_CAMPUS_RESPONSE:'服务器回答不符合手机接口约定，草稿已保留。请联系后端组员。',
+            CAMPUS_BRIDGE_UNAVAILABLE:'此 Android WebView 不支持问答连接，草稿已保留。'
+        };
+        if (failure.status === 422) return '请检查问题内容后重试。';
+        if (failure.status === 404 || failure.status === 405) return '服务器可访问，但问答接口尚未接通，草稿已保留。';
+        return hints[failure.code] || '问答暂时不可用，草稿已保留。';
+    }
+
+    root.CampusMobile = {create:create,connectionHint:connectionHint,questionFailureHint:questionFailureHint};
 })(window);

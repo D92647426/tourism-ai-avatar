@@ -30,8 +30,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import com.guide.lingshan.databinding.ActivityMainBinding
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
@@ -84,6 +87,63 @@ class MainActivity : AppCompatActivity() {
             locationCallback = null
         }
 
+    // Only the document the user expressly picks is held, and only until its first read.
+    private val pickedAvatar = AtomicReference<Pair<String, Uri>?>(null)
+    private var avatarPickerOpen = false
+    private val avatarPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        avatarPickerOpen = false
+        if (!pageAlive || uri == null) {
+            sendToJs("window.onAvatarModelPicked?.(null)")
+        } else if (uri.scheme == "content") {
+            val token = UUID.randomUUID().toString()
+            pickedAvatar.set(token to uri)
+            sendToJs("window.onAvatarModelPicked?.(" + JSONObject.quote("/local-avatar/" + token) + ")")
+        } else {
+            sendToJs("window.onAvatarModelPicked?.(null)")
+        }
+    }
+
+    private inner class LocalAvatarPicker {
+        @JavascriptInterface
+        fun pick() {
+            runOnUiThread {
+                if (!pageAlive || avatarPickerOpen || binding.webView.url != CampusLanBridge.APP_ORIGIN + "/campus.html") return@runOnUiThread
+                avatarPickerOpen = true
+                try {
+                    avatarPickerLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream"))
+                } catch (_: RuntimeException) {
+                    avatarPickerOpen = false
+                    sendToJs("window.onAvatarModelPicked?.(null)")
+                }
+            }
+        }
+    }
+
+    private fun avatarResponse(path: String): WebResourceResponse {
+        fun failure(status: Int, reason: String) = WebResourceResponse("text/plain", "UTF-8", status, reason, emptyMap(), null)
+        val selected = pickedAvatar.get() ?: return failure(404, "Not Found")
+        if (path != "/local-avatar/" + selected.first || !pickedAvatar.compareAndSet(selected, null)) {
+            return failure(404, "Not Found")
+        }
+        val limit = 32 * 1024 * 1024
+        return try {
+            contentResolver.openInputStream(selected.second)?.use { stream ->
+                val bytes = ByteArrayOutputStream()
+                val chunk = ByteArray(64 * 1024)
+                while (true) {
+                    val count = stream.read(chunk)
+                    if (count < 0) break
+                    if (bytes.size() + count > limit) return failure(413, "Payload Too Large")
+                    bytes.write(chunk, 0, count)
+                }
+                WebResourceResponse("model/gltf-binary", null, 200, "OK",
+                    mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes.toByteArray()))
+            } ?: failure(404, "Not Found")
+        } catch (_: Exception) {
+            failure(404, "Not Found")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -118,6 +178,7 @@ class MainActivity : AppCompatActivity() {
 
             lan.install(this)
             addJavascriptInterface(AndroidSpeechBridge(), "AndroidSpeech")
+            addJavascriptInterface(LocalAvatarPicker(), "AndroidAvatarModel")
 
             webChromeClient = object : WebChromeClient() {
                 override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
@@ -135,6 +196,10 @@ class MainActivity : AppCompatActivity() {
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                    val requestPath = request.url.path.orEmpty()
+                    if (request.method == "GET" && isBundled(request.url) && requestPath.startsWith("/local-avatar/")) {
+                        return avatarResponse(requestPath)
+                    }
                     return if (isBundled(request.url)) {
                         val local = assets.shouldInterceptRequest(request.url)
                             ?: WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), null)
@@ -659,6 +724,8 @@ class MainActivity : AppCompatActivity() {
         }
         tts = null
         binding.webView.removeJavascriptInterface("AndroidSpeech")
+        pickedAvatar.set(null)
+        binding.webView.removeJavascriptInterface("AndroidAvatarModel")
         binding.webView.destroy()
         super.onDestroy()
     }

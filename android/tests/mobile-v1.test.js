@@ -138,3 +138,62 @@ test('every static entry asset and attributed library used by campus.html ships 
         assert.ok(existsSync(path.join(assets,file)),file);
     }
 });
+
+test('connection diagnosis separates health from chat and distinguishes wrong endpoints, native WebView and timeout', async () => {
+    const calls = [];
+    const bridge = {postMessage(raw) {
+        const req = JSON.parse(raw); calls.push(req.path);
+        if (calls.length === 1) reply(this,req.id,200,{status:'ok'});
+        else reply(this,req.id,404,{code:'NOT_FOUND'});
+    }};
+    const mobile = load('campus-mobile.js').CampusMobile;
+    const service = mobile.create(bridge);
+    assert.equal((await service.checkConnection()).ready,true);
+    const wrong = await service.checkConnection();
+    assert.equal(wrong.ready,false);
+    assert.equal(wrong.status,404);
+    assert.match(mobile.connectionHint(wrong),/不是预期的校园服务/);
+    assert.deepEqual(calls,['/healthz','/healthz']);
+    service.destroy();
+    const embed = load('campus-mobile.js',{location:{origin:'https://appassets.androidplatform.net'}}).CampusMobile;
+    assert.equal((await embed.create().checkConnection()).reason,'CAMPUS_BRIDGE_UNAVAILABLE');
+    const timers = [];
+    const window = {};
+    vm.runInNewContext(readFileSync(path.join(assets,'js','campus-mobile.js'),'utf8'),
+        {window,AbortController,clearTimeout, setTimeout(callback,delay) { timers.push([callback,delay]); return 1; }});
+    const slow = window.CampusMobile.create({postMessage() {}});
+    const pending = slow.checkConnection();
+    assert.equal(timers[0][1],6000);
+    timers[0][0]();
+    const timeout = await pending;
+    assert.equal(timeout.reason,'CAMPUS_SERVICE_TIMEOUT');
+    assert.match(mobile.connectionHint(timeout),/检测超时/);
+    slow.destroy();
+});
+
+test('browser transport keeps structured MOB-04 failures and validates source IDs', async () => {
+    let state = 0;
+    const responses = [
+        {ok:true,status:200,json:async () => ({status:'ok'})},
+        {ok:false,status:503,json:async () => ({code:'CHAT_UNAVAILABLE'})},
+        {ok:true,status:200,json:async () => ({status:'answered',reply:'回答',sources:[{title:'标题',excerpt:'证据'}]})},
+        {ok:true,status:200,json:async () => ({status:'answered',reply:'回答',sources:[{document_id:'library1',title:'标题',excerpt:'证据'}]})}
+    ];
+    const mobile = load('campus-mobile.js',{location:{origin:'http://127.0.0.1'},fetch:async (route,options) => {
+        if (state) {
+            assert.equal(route,'/api/v1/mobile/chat');
+            assert.deepEqual(JSON.parse(options.body),{message:'图书馆在哪里？'});
+        }
+        return responses[state++];
+    }}).CampusMobile;
+    const service = mobile.create();
+    assert.equal((await service.checkConnection()).ready,true);
+    await assert.rejects(service.ask('图书馆在哪里？'),failure => {
+        assert.equal(failure.code,'CHAT_UNAVAILABLE');
+        assert.match(mobile.questionFailureHint(failure),/知识库或模型暂不可用/);
+        return true;
+    });
+    await assert.rejects(service.ask('图书馆在哪里？'),{code:'INVALID_CAMPUS_RESPONSE'});
+    assert.equal((await service.ask('图书馆在哪里？')).sources[0].document_id,'library1');
+    service.destroy();
+});

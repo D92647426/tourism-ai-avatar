@@ -45,6 +45,8 @@ jobs:
                   "assets/offline/campus/catalog.json",
                   "assets/media/campus/arrival-narration.json",
                   "assets/js/campus-mobile.js",
+                  "assets/js/campus-imported-avatar.js",
+                  "assets/media/campus/yanxiaobei-3d.glb",
                   "assets/js/campus-app.js",
                   "assets/vendor/ruic2d/mesh-avatar.js",
                   "assets/vendor/leaflet/leaflet.js",

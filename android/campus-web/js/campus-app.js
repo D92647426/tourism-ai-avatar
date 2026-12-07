@@ -5,6 +5,7 @@
     var input = byId('campusInput'), service = CampusMobile.create(window.CampusLan);
     var catalog, scene, environment, lab, localGuide, voice, activeQuestion, activeNarration;
     var disposed = false, arrivalEnabled = false, serviceOnline = false, checking = false;
+    var connectionProbe = null;
     var currentCard = null, queuedCard = null, manualPoint = null, failedQuestion = null;
     var greeting = '嗨，我是燕小北。今天在校园里，想做些什么？', lastReply = greeting;
     var avatar = CampusAvatar.create({canvas:byId('avatarCanvas'),fallback:byId('avatarFallback'),
@@ -90,34 +91,43 @@
         byId('openLocationLab').disabled = !lab;
         byId('cancelRequest').hidden = !activeQuestion;
         byId('retryRequest').hidden = !failedQuestion || !!activeQuestion;
-        byId('reloadContext').hidden = checking || serviceOnline;
+        byId('reloadContext').disabled = checking;
+        byId('reloadContext').textContent = checking ? '正在测试…' : '测试连接';
         byId('publishedControls').hidden = !arrivalEnabled || !serviceOnline || !byId('publishedPoint').options.length;
     }
 
     async function connect() {
         if (checking || disposed) return;
         checking = true; updateControls();
-        var label = byId('appConnection');
-        label.hidden = false; label.textContent = '正在检查局域网服务…';
-        serviceOnline = await service.status();
-        if (disposed) return;
-        label.textContent = serviceOnline ? '局域网服务已连接' : '本地导览可用 · 校园问答等待连接';
-        var select = byId('publishedPoint');
+        var label = byId('appConnection'), select = byId('publishedPoint');
+        var controller = new AbortController(); connectionProbe = controller;
+        label.hidden = false; label.textContent = '正在检查校园服务…';
+        var health = await service.checkConnection(controller.signal);
+        if (disposed) return false;
+        serviceOnline = health.ready;
+        label.textContent = CampusMobile.connectionHint(health);
+        var previousPoint = select.value;
         select.replaceChildren();
         if (serviceOnline) {
             try {
-                (await service.points()).forEach(function (point) {
+                var points = await service.points(controller.signal);
+                if (disposed) return false;
+                points.forEach(function (point) {
                     var option = CampusScene.element('option',point.name);
                     option.value = point.id; select.appendChild(option);
                 });
-                if (!select.options.length) label.textContent = '局域网服务已连接 · 暂无发布讲解';
-            } catch (_) { label.textContent = '局域网服务已连接 · 点位接口待联调'; }
+                if (points.some(function (point) { return point.id === previousPoint; })) select.value = previousPoint;
+            } catch (_) { /* The health check and Q&A do not require a published point. */ }
         }
-        checking = false; updateControls();
+        if (disposed) return false;
+        checking = false; connectionProbe = null; updateControls();
+        return serviceOnline;
     }
 
     function renderReply(reply, message) {
         lastReply = reply.reply;
+        if (serviceOnline) byId('appConnection').textContent =
+            reply.status === 'answered' ? '问答接口已返回带来源的回答' : '问答接口已响应 · 试一个校园问题验证资料';
         byId('campusReply').replaceChildren(CampusScene.element('span',reply.reply,'reply-text'));
         byId('replyMode').textContent = {answered:'知识库回答',out_of_scope:'超出导览范围',no_answer:'资料不足'}[reply.status];
         var evidence = byId('referenceLinks'); evidence.replaceChildren();
@@ -149,7 +159,10 @@
         var message = String(value || '').trim();
         if (requestBusy() || !message || Array.from(message).length > 500) return;
         if (!serviceOnline) {
-            byId('requestStatus').textContent = '校园问答等待连接。可从 App 顶部填写局域网地址，草稿会保留。';
+            if (!input.value) { input.value = message; saveDraft(); }
+            failedQuestion = message;
+            byId('requestStatus').textContent = '草稿已保留。请先填写服务地址并点「测试连接」。';
+            updateControls();
             return;
         }
         var controller = new AbortController();
@@ -170,8 +183,7 @@
             activeQuestion = null; failedQuestion = message;
             if (!input.value) { input.value = message; saveDraft(); }
             actions.failed(); voice.activity('idle');
-            byId('requestStatus').textContent = failure.status === 422 ? '请检查问题内容后重试。'
-                : failure.status === 404 ? '问答接口待接入，草稿已保留。' : '问答暂时不可用，草稿已保留。';
+            byId('requestStatus').textContent = CampusMobile.questionFailureHint(failure);
         } finally { updateControls(); }
     }
 
@@ -227,7 +239,12 @@
     byId('cancelRequest').addEventListener('click',function () {
         cancelQuestion(true); byId('requestStatus').textContent = '已取消等待。';
     });
-    byId('retryRequest').addEventListener('click',function () { submit(input.value || failedQuestion); });
+    byId('retryRequest').addEventListener('click',async function () {
+        if (checking || activeQuestion || !failedQuestion) return;
+        var pending = failedQuestion;
+        if (!serviceOnline && !(await connect())) return;
+        if (failedQuestion === pending) submit(pending);
+    });
     byId('reloadContext').addEventListener('click',connect);
     byId('arrivalToggle').addEventListener('click',function () {
         if (!environment) return;
@@ -277,7 +294,8 @@
     document.addEventListener('visibilitychange',onVisibility);
     window.addEventListener('campus-app-visibility',onVisibility);
     window.addEventListener('pagehide',function () {
-        disposed = true; cancelQuestion(true); cancelNarration(); guide.reset(); service.destroy();
+        disposed = true; if (connectionProbe) connectionProbe.abort();
+        cancelQuestion(true); cancelNarration(); guide.reset(); service.destroy();
         if (lab) lab.destroy(); if (environment) environment.destroy(); if (scene) scene.destroy();
         if (voice) voice.destroy(); actions.destroy(); wardrobe.destroy(); avatar.destroy();
     });
