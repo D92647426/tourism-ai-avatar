@@ -1,13 +1,11 @@
 package com.guide.lingshan
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
-import java.net.InetSocketAddress
-import java.nio.charset.StandardCharsets
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.TimeUnit
 
 class CampusLanSessionTest {
     @Test fun parsesTheServerSettingAsAnOrigin() {
@@ -19,41 +17,32 @@ class CampusLanSessionTest {
     }
 
     @Test fun sendsTheV1QuestionToTheConfiguredLanService() {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        val captured = AtomicReference<String>()
-        server.createContext("/healthz") { it.reply(200, """{"status":"ok"}""") }
-        server.createContext("/api/v1/mobile/chat") {
-            captured.set(it.requestBody.bufferedReader(StandardCharsets.UTF_8).use { reader -> reader.readText() })
-            if (it.requestMethod == "POST") it.reply(200, """{"status":"no_answer","reply":"资料待补","sources":[]}""")
-            else it.reply(422, """{"code":"INVALID_REQUEST"}""")
-        }
-        server.createContext("/api/v1/mobile/points/demo-pavilion/narration") {
-            it.reply(404, """{"code":"POINT_NOT_FOUND"}""")
-        }
-        server.start()
-        try {
-            val session = CampusLanSession(CampusLanBridge.parseOrigin("127.0.0.1:${server.address.port}")!!)
+        MockWebServer().use { server ->
+            server.enqueue(response(200, """{"status":"ok"}"""))
+            server.enqueue(response(200, """{"status":"no_answer","reply":"资料待补","sources":[]}"""))
+            server.enqueue(response(404, """{"code":"POINT_NOT_FOUND"}"""))
+            server.start()
+            val session = CampusLanSession(CampusLanBridge.parseOrigin(server.url("/").toString())!!)
             assertEquals(200, session.request("status", "/healthz", null).getInt("status"))
             val question = JSONObject().put("message", "课前去四教").put("point_id", "demo-pavilion")
             val turn = session.request("chat", "/api/v1/mobile/chat", question)
             assertEquals(200, turn.getInt("status"))
             assertEquals("资料待补", turn.getJSONObject("data").getString("reply"))
-            assertEquals("demo-pavilion", JSONObject(captured.get()).getString("point_id"))
             val missing = session.request("missing", "/api/v1/mobile/points/demo-pavilion/narration", null)
             assertEquals(404, missing.getInt("status"))
             assertEquals("POINT_NOT_FOUND", missing.getString("code"))
             assertEquals(400, session.request("unsupported", "/api/v1/admin/points", null).getInt("status"))
             assertEquals(400, session.request("wrong-method", "/api/v1/mobile/chat", null).getInt("status"))
-        } finally {
-            server.stop(0)
+            assertEquals("/healthz", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+            val request = server.takeRequest(1, TimeUnit.SECONDS)!!
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/mobile/chat", request.path)
+            assertEquals("demo-pavilion", JSONObject(request.body.readUtf8()).getString("point_id"))
+            assertEquals("/api/v1/mobile/points/demo-pavilion/narration", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+            assertEquals(3, server.requestCount)
         }
     }
 
-    private fun HttpExchange.reply(status: Int, body: String) {
-        val bytes = body.toByteArray(StandardCharsets.UTF_8)
-        responseHeaders.add("Content-Type", "application/json")
-        sendResponseHeaders(status, bytes.size.toLong())
-        responseBody.use { it.write(bytes) }
-        close()
-    }
+    private fun response(status: Int, body: String): MockResponse =
+        MockResponse().setResponseCode(status).addHeader("Content-Type", "application/json").setBody(body)
 }
