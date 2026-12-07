@@ -251,3 +251,27 @@ test('server narration plays WAV without system synthesis and stop ignores late 
     assert.deepEqual(revoked,['blob:point']);
     assert.ok(status.some(msg=>msg.includes('服务端讲解')));
 });
+
+test('left corner opens test tools on three taps within 900 ms, not on slow or double taps', () => {
+    let time=0, opened=0;
+    const popup=load('campus-test-panel.js').CampusTestPanel.counter(()=>opened++,{now:()=>time});
+    for(const ms of [0,180]) {time=ms; popup.tap();}
+    assert.equal(opened,0);
+    time=300; popup.tap(); assert.equal(opened,1);
+    for(const ms of [1000,1650,2000]) {time=ms; popup.tap();}
+    assert.equal(opened,1);
+    time=2090; popup.tap(); assert.equal(opened,1); time=2200; popup.tap(); assert.equal(opened,2);
+    popup.reset(); time=2300; popup.tap(); assert.equal(opened,2);
+});
+test('test-only controls are in a closed dialog, while main guide and chat remain available', () => {
+    const html=readFileSync(path.join(assets,'campus.html'),'utf8');
+    const dialog=html.match(/<dialog id="testPanel"[^>]*>[\s\S]+?<\/dialog>/)[0];
+    assert.doesNotMatch(dialog.split('>')[0],/\bopen\b/);
+    for(const id of ['reloadContext','openLocationLab','demoToggle','demoPanel','arrivalAudience','appConnection','weatherDetails']) {
+        assert.ok(dialog.includes('id="'+id+'"'),id);
+        assert.ok(!html.replace(dialog,'').includes('id="'+id+'"'),id);
+    }
+    for(const id of ['testCorner','campusInput','sendMessage','arrivalToggle','publishedControls','arrivalCard','soundToggle','appearanceToggle']) {
+        assert.ok(html.replace(dialog,'').includes('id="'+id+'"'),id);
+    }
+});

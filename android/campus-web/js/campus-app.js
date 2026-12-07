@@ -129,6 +129,7 @@
     }
 
     function renderReply(reply, message) {
+        byId('conversation').removeAttribute('data-empty');
         lastReply = reply.reply;
         if (serviceOnline) byId('appConnection').textContent =
             reply.status === 'answered' ? '问答接口已返回带来源的回答' : '问答接口已响应 · 试一个校园问题验证资料';
@@ -255,7 +256,6 @@
         arrivalEnabled = !arrivalEnabled;
         byId('arrivalToggle').setAttribute('aria-pressed',String(arrivalEnabled));
         byId('arrivalToggle').textContent = arrivalEnabled ? '讲解已开启' : '到点讲解';
-        byId('arrivalControls').hidden = !arrivalEnabled;
         if (!arrivalEnabled) { cancelNarration(); guide.reset(); manualPoint = null; showCard(null); }
         if (localGuide) localGuide.setEnabled(arrivalEnabled);
         environment.setGuideTracking(arrivalEnabled);
@@ -288,7 +288,8 @@
         if (requestBusy()) return;
         voice.stop(); actions.reset(); scene.clear(); failedQuestion = null;
         lastReply = greeting; byId('greeting').textContent = greeting;
-        byId('campusReply').textContent = '想去哪里，或有什么事要办？';
+        byId('campusReply').textContent = '';
+        byId('conversation').setAttribute('data-empty','');
         byId('referenceLinks').replaceChildren(); byId('userMessage').hidden = true;
         byId('replyMode').textContent = ''; byId('requestStatus').textContent = ''; updateControls();
     });
@@ -308,5 +309,6 @@
         byId('conversation').hidden = false; byId('campusControls').hidden = false;
         if (voice && !voice.busy() && !activeQuestion) voice.speak(greeting);
     },1400);
+    CampusTestPanel.attach(byId('testCorner'),byId('testPanel'),byId('closeTestPanel'));
     updateControls(); initialize(); connect();
 })();
