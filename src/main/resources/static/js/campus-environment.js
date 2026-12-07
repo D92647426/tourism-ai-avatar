@@ -4,12 +4,14 @@
     function create(options) {
         var confirmedPosition = null, devicePosition = null, simulatedPosition = null;
         var simulated = false, simulatedCampusId = null, manualSimulation = false, demoTime = 0, demoAnchor = 0, enabled = false;
+        var guideTracking = false, locationRequested = false;
         var generation = 0, actionGeneration = 0, demoTimer = null, pulseTimer = null, currentOffer = null, weather = null;
         var context = {}, disposed = false, serverOffset = null, watchId = null, pollTimer = null, exitBoundary = null;
         var weatherGeneration = 0, lastWeatherAt = -Infinity;
         var environmentRevision = 0, environmentIdentity = null, recheck = null;
         var companion = CampusCompanion.create({now:now, places:options.catalog.places, regions:[]});
         var byId = function (id) { return document.getElementById(id); };
+        function visible() { return !document.hidden && root.CampusAppActive !== false; }
         function now() { return simulated ? demoTime + (manualSimulation ? 0 : Date.now() - demoAnchor) : Date.now(); }
         function place(id) { return options.catalog.places.find(function (p) { return p.id === id; }); }
         function campusId() { return simulated ? simulatedCampusId : context.campusId; }
@@ -90,7 +92,8 @@
             watchId = null; clearTimeout(pollTimer); pollTimer = null;
         }
         function locate() {
-            if (simulated || document.hidden || disposed) return;
+            if (simulated || !visible() || disposed) return;
+            locationRequested = true;
             stopWatch(); var token = ++generation; devicePosition = null; update();
             if (!confirmedPosition) byId('positionStatus').textContent = '正在获取位置';
             if (!navigator.geolocation) {
@@ -98,7 +101,7 @@
                 loadWeather(token); return;
             }
             function received(result) {
-                if (token !== generation || simulated || document.hidden || disposed) return;
+                if (token !== generation || simulated || !visible() || disposed) return;
                 var c = result.coords;
                 if (![c.latitude,c.longitude,c.accuracy].every(Number.isFinite) || c.accuracy < 0 || Math.abs(c.latitude) > 90 || Math.abs(c.longitude) > 180) return;
                 devicePosition = {latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,timestamp:result.timestamp,source:'geolocation'};
@@ -111,14 +114,14 @@
                 loadWeather(token);
             }
             var settings = {enableHighAccuracy:true,timeout:10000,maximumAge:0};
-            if (enabled && navigator.geolocation.watchPosition) watchId = navigator.geolocation.watchPosition(received,failed,settings);
+            if ((enabled || guideTracking) && navigator.geolocation.watchPosition) watchId = navigator.geolocation.watchPosition(received,failed,settings);
             else {
                 // Older WebViews can keep one bounded poll, never overlapping requests.
                 function sample() {
                     navigator.geolocation.getCurrentPosition(function (result) { received(result); again(); },function () { failed(); again(); },settings);
                 }
                 function again() {
-                    if (enabled && token === generation && !simulated && !document.hidden && !disposed) pollTimer = setTimeout(sample,20000);
+                    if ((enabled || guideTracking) && token === generation && !simulated && visible() && !disposed) pollTimer = setTimeout(sample,20000);
                 }
                 sample();
             }
@@ -241,7 +244,7 @@
         byId('dismissOffer').addEventListener('click', function () { companion.dismiss(); clearOffer(); });
         byId('companionToggle').addEventListener('click', function () {
             enabled = !enabled; companion.setEnabled(enabled);
-            if (!enabled) { generation++; stopWatch(); clearOffer(); }
+            if (!enabled) { if (!guideTracking) { generation++; stopWatch(); } clearOffer(); }
             update(); if (enabled && !simulated) locate();
         });
         byId('locatePosition').addEventListener('click', locate);
@@ -249,20 +252,32 @@
         byId('demoDining').addEventListener('click', function () { startDemo('pingleyuan-north-dining'); });
         byId('demoLibrary').addEventListener('click', function () { startDemo('pingleyuan-library'); });
         byId('exitDemo').addEventListener('click', exitDemo);
-        document.addEventListener('visibilitychange', function () {
+        function onVisibility() {
+            if (disposed) return;
             actionGeneration++; generation++; stopWatch(); clearTimeout(demoTimer); clearOffer();
-            if (document.hidden) { devicePosition = null; simulatedPosition = null; update(); }
-            else if (!simulated) { update(); if (enabled) locate(); }
+            if (!visible()) {
+                devicePosition = null; simulatedPosition = null;
+                if (root.CampusAppActive === false) confirmedPosition = null;
+                update();
+            }
+            else if (!simulated) { update(); if (enabled || guideTracking && locationRequested) locate(); }
             else { simulatedPosition = null; update(); byId('positionStatus').textContent = '模拟采样已暂停，请重新选择情境'; }
-        });
+        }
+        document.addEventListener('visibilitychange',onVisibility);
+        root.addEventListener('campus-app-visibility',onVisibility);
         loadWeather(generation); pulse();
         return {update:update,setContext:setContext,quiet:quiet,snapshot:snapshot,campusId:campusId,
             applyVirtualPosition:applyVirtualPosition,advanceSimulation:advanceSimulation,exitSimulation:exitDemo,
+            setGuideTracking:function (value) {
+                guideTracking = value === true;
+                if (!guideTracking && !enabled) { generation++; stopWatch(); }
+                else if (guideTracking && locationRequested && !simulated) locate();
+            },
             reset:function () {
                 if (disposed) return;
                 actionGeneration++; resetEvidence(); simulated = false; simulatedCampusId = null; manualSimulation = false;
                 weather = null; context = {}; weatherEvidence(null); update();
-                if (enabled && !document.hidden) locate(); else loadWeather(generation);
+                if ((enabled || guideTracking && locationRequested) && visible()) locate(); else loadWeather(generation);
             },
             destroy:function () {
                 disposed = true; actionGeneration++; resetEvidence(); clearTimeout(pulseTimer);

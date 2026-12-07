@@ -1,0 +1,60 @@
+name: Campus Android
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/main/resources/campus/**'
+      - 'src/main/resources/static/campus.html'
+      - 'src/main/resources/static/css/campus.css'
+      - 'src/main/resources/static/js/campus*.js'
+      - 'src/main/resources/static/js/*speech*.js'
+      - 'src/main/resources/static/js/voice-settings.js'
+      - 'src/main/resources/static/js/security.js'
+      - 'src/main/resources/static/media/campus/**'
+      - 'src/main/resources/static/vendor/**'
+      - '.github/workflows/campus-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build and verify campus APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+      - name: Compile tests and assemble debug APK
+        run: gradle -p android :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Verify signature and bundled campus entry
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$apk"
+          python3 - "$apk" <<'PY'
+          import sys
+          from zipfile import ZipFile
+          with ZipFile(sys.argv[1]) as apk:
+              for path in (
+                  "assets/campus.html",
+                  "assets/offline/campus/catalog.json",
+                  "assets/media/campus/arrival-narration.json",
+                  "assets/js/campus-mobile.js",
+                  "assets/vendor/ruic2d/mesh-avatar.js",
+                  "assets/vendor/leaflet/leaflet.js",
+              ):
+                  assert apk.getinfo(path).file_size > 0, path
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yanxiaobei-campus-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

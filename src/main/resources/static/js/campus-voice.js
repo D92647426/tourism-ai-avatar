@@ -34,7 +34,10 @@
             if (controller && controller.getState().status === 'listening') controller.setActivity('idle');
         }
         function stop() { cancelRecognition(); controller.stop(); controller.setActivity('idle'); options.onActivity(); }
-        function speak(text) { cancelRecognition(); if (!muted && !quiet && settings.volume > 0 && !document.hidden) controller.speak(text); }
+        function speak(text) {
+            cancelRecognition();
+            if (!muted && !quiet && settings.volume > 0 && !document.hidden && root.CampusAppActive !== false) controller.speak(text);
+        }
         function received(text, final, token) {
             if (!recognitionRequested || token !== recognitionVersion || document.hidden) return;
             options.onDraft(text); if (!final) return;

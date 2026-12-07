@@ -337,3 +337,7 @@ KEEP_SCENE直接更新对话并保留当前内容及滚动。RETURN_STAGE调用c
 [地图接口](../src/main/resources/static/js/campus-map.js#L34)、[地图回归](../tests/frontend/campus-map.test.js#L19)、[正常面板入口](../tests/frontend/campus-location-lab.test.js#L17)。
 
 API-061坐标起点沿用POST /api/campus/chat。有效position含placeId或有限范围合法latitude/longitude时，可返回SHOW_ROUTE。纯坐标起点保留source/timestamp/accuracy，六位WGS84展示来源，模拟上下文显示虚拟位置。preview_route工具继续使用origin字段，目录起点返回原地点对象，坐标起点返回位置副本并给出status=address-preview。未知起点仍origin-required，非法坐标仍400。实例HTTP验证已加入[校园冒烟](../scripts/smoke_teacher_project.py#L76)。[统一起点判定](../src/main/java/com/guide/campus/CampusRequestValidation.java#L134)、[本地路线](../src/main/java/com/guide/campus/CampusLocalAnswers.java#L106)、[模型工具](../src/main/java/com/guide/campus/CampusModelTools.java#L57)。
+
+## API-069 Android 局域网通道
+
+App 复用校园 HTTP 接口 API-054a 至 API-054f，CSRF 沿用 API-030。内置页面向 `CampusLan` 发送 JSON，例如 `{"id":"mobile-1","path":"/api/campus/context","body":null}`。回应含请求 `id`、HTTP `status` 和 JSON `data`，失败时可附 `code`。空连接及网络失败返回 503，接口表之外的请求返回 400。读写路径、会话契约和验证命令见[接入说明](campus_mobile_client.md#L16)。[页面适配器](../src/main/resources/static/js/campus-mobile.js#L33) [Android 转发](../android/app/src/main/java/com/guide/lingshan/CampusLanBridge.kt#L97)

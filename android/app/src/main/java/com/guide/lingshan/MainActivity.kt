@@ -4,7 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -14,9 +14,11 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
-import android.webkit.ConsoleMessage
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,6 +28,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.webkit.WebViewAssetLoader
 import com.guide.lingshan.databinding.ActivityMainBinding
 import java.util.Locale
 import java.util.UUID
@@ -37,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var tts: TextToSpeech? = null
+    private val lan = CampusLanBridge()
+    private var locationCallback: Pair<String, GeolocationPermissions.Callback>? = null
 
     /**
      * 当前 TTS 任务 ID（协议 2 的 gs-*，或旧网页兼容的 legacy-*）。
@@ -73,84 +78,98 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private val requestLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            locationCallback?.let { (origin, callback) -> callback.invoke(origin, hasLocationPermission(), false) }
+            locationCallback = null
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            WebView.setWebContentsDebuggingEnabled(true)
-        }
-
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        )
-
         setupWebView()
         initTts()
-        loadUrl()
+        loadCampus()
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun setupWebView() {
+        val assets = WebViewAssetLoader.Builder().addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         binding.webView.apply {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                allowFileAccess = true
-                allowContentAccess = true
+                allowFileAccess = false
+                allowContentAccess = false
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 setSupportZoom(false)
                 builtInZoomControls = false
                 displayZoomControls = false
                 cacheMode = WebSettings.LOAD_NO_CACHE
-                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 mediaPlaybackRequiresUserGesture = false
-                allowUniversalAccessFromFileURLs = true
-                allowFileAccessFromFileURLs = true
+                setGeolocationEnabled(true)
             }
 
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-            // 注入原生语音识别接口
+            lan.install(this)
             addJavascriptInterface(AndroidSpeechBridge(), "AndroidSpeech")
 
             webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(msg: ConsoleMessage?): Boolean {
-                    msg?.let { Log.d("WEBVIEW_JS", "[${it.messageLevel()}] ${it.message()}") }
-                    return true
-                }
-                override fun onReceivedTitle(view: WebView?, title: String?) {
-                    binding.titleBar.text = title ?: getString(R.string.app_name)
+                override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                    if (origin.trimEnd('/') != CampusLanBridge.APP_ORIGIN || !pageAlive) {
+                        callback.invoke(origin, false, false)
+                    } else if (hasLocationPermission()) {
+                        callback.invoke(origin, true, false)
+                    } else {
+                        locationCallback?.let { (previous, finish) -> finish.invoke(previous, false, false) }
+                        locationCallback = origin to callback
+                        requestLocationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    }
                 }
             }
 
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                    return if (isBundled(request.url)) {
+                        assets.shouldInterceptRequest(request.url)
+                            ?: WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), null)
+                    } else {
+                        WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), null)
+                    }
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val url = request.url
+                    if (isBundled(url) && url.path == "/campus.html") return false
+                    if (request.isForMainFrame && request.hasGesture() && url.scheme in setOf("http", "https")) {
+                        try { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                        catch (_: android.content.ActivityNotFoundException) {
+                            Toast.makeText(this@MainActivity, "暂时找不到可以打开链接的应用", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    return true
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     binding.progressBar.visibility = View.GONE
-                    view?.evaluateJavascript("""
-                        (function(){
-                            var canvas = document.createElement('canvas');
-                            var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-                            var msg = [];
-                            msg.push('WebGL: ' + (gl ? 'OK' : 'FAIL'));
-                            msg.push('PIXI: ' + (typeof PIXI !== 'undefined' ? PIXI.VERSION : 'MISSING'));
-                            msg.push('Live2D: ' + (typeof PIXI !== 'undefined' && PIXI.live2d ? 'OK' : 'MISSING'));
-                            console.log('=== DIAG === ' + msg.join(' | '));
-                        })();
-                    """.trimIndent(), null)
                 }
             }
         }
 
         binding.btnSettings.setOnClickListener { showUrlDialog() }
     }
+
+    private fun isBundled(url: Uri): Boolean =
+        url.scheme == "https" && url.host == "appassets.androidplatform.net" && url.port == -1 && url.userInfo == null
+
+    private fun hasLocationPermission(): Boolean = arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+    ).any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
     // ===== 语音识别超时 =====
     private val recognizerTimeout = android.os.Handler(android.os.Looper.getMainLooper())
@@ -260,7 +279,6 @@ class MainActivity : AppCompatActivity() {
          */
         @JavascriptInterface
         fun speak(text: String) {
-            Log.d("SPEECH", "JS -> TTS speak(legacy): ${text.take(30)}...")
             runOnUiThread {
                 if (!pageAlive) return@runOnUiThread
                 speakOnMain(text, LEGACY_UTTERANCE_PREFIX + UUID.randomUUID().toString())
@@ -301,7 +319,6 @@ class MainActivity : AppCompatActivity() {
     private fun sendToJs(js: String) {
         // REQ-036：activity 销毁后 WebView 可能已不可用，禁止再 evaluateJavascript。
         if (!pageAlive) return
-        Log.d("SPEECH", "sendToJs: $js")
         binding.webView.post {
             if (!pageAlive) return@post
             binding.webView.evaluateJavascript(js, null)
@@ -554,22 +571,15 @@ class MainActivity : AppCompatActivity() {
 
     // ===== URL & 设置 =====
 
-    private fun loadUrl() {
-        val prefs = getSharedPreferences("lingshan", MODE_PRIVATE)
-        var url = prefs.getString("server_url", "")
-
-        if (url.isNullOrBlank()) {
-            showUrlDialog()
-            return
-        }
-
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            url = "http://$url"
-        }
-
+    private fun loadCampus() {
+        val origin = CampusLanBridge.parseOrigin(getSharedPreferences("lingshan", MODE_PRIVATE)
+            .getString("server_url", "").orEmpty())
+        lan.connect(origin)
+        stopNativeRecognition()
+        stopCurrentSpeech(notifyStopped = true)
         binding.progressBar.visibility = View.VISIBLE
-        binding.webView.loadUrl(url)
-        binding.urlHint.text = url
+        binding.webView.loadUrl(CampusLanBridge.APP_PAGE)
+        binding.urlHint.text = origin?.authority ?: "本地导览"
     }
 
     private fun showUrlDialog() {
@@ -580,22 +590,26 @@ class MainActivity : AppCompatActivity() {
             setText(prefs.getString("server_url", ""))
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("Server Address")
-            .setMessage("Enter your PC's LAN IP and port.\n(Phone and PC must be on same WiFi)")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("校园问答服务")
+            .setMessage("手机和服务端连接同一网络。留空时可使用本地导览。应用地址会开启新的对话。")
             .setView(input)
-            .setPositiveButton("Connect") { _, _ ->
-                val url = input.text.toString().trim()
-                if (url.isNotBlank()) {
-                    getSharedPreferences("lingshan", MODE_PRIVATE)
-                        .edit().putString("server_url", url).apply()
-                    loadUrl()
-                } else {
-                    Toast.makeText(this, "Please enter a valid address", Toast.LENGTH_SHORT).show()
-                }
+            .setPositiveButton("应用", null)
+            .setNegativeButton("取消", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val value = input.text.toString().trim()
+            val origin = CampusLanBridge.parseOrigin(value)
+            if (value.isNotEmpty() && origin == null) {
+                input.error = "请输入服务地址，例如 192.168.1.100:8080"
+                return@setOnClickListener
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            getSharedPreferences("lingshan", MODE_PRIVATE).edit()
+                .putString("server_url", origin?.toString().orEmpty()).apply()
+            dialog.dismiss()
+            loadCampus()
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -610,12 +624,23 @@ class MainActivity : AppCompatActivity() {
         // REQ-036：切后台立即停止识别与播报，不遗留音频，并通知网页关闭嘴型/清理状态。
         stopNativeRecognition()
         stopCurrentSpeech(notifyStopped = true)
+        sendToJs("window.CampusAppActive=false;window.dispatchEvent(new Event('campus-app-visibility'))")
+        binding.webView.onPause()
         super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        binding.webView.onResume()
+        sendToJs("window.CampusAppActive=true;window.dispatchEvent(new Event('campus-app-visibility'))")
     }
 
     override fun onDestroy() {
         // 先禁用 JS 回调（避免 WebView destroy 后 evaluateJavascript），再停止引擎。
         pageAlive = false
+        lan.close()
+        locationCallback?.let { (origin, callback) -> callback.invoke(origin, false, false) }
+        locationCallback = null
         stopNativeRecognition()
         ttsReady = false
         activeTtsId = null
@@ -630,6 +655,8 @@ class MainActivity : AppCompatActivity() {
             Log.w("SPEECH", "TTS shutdown threw: ${e.javaClass.simpleName}", e)
         }
         tts = null
+        binding.webView.removeJavascriptInterface("AndroidSpeech")
+        binding.webView.destroy()
         super.onDestroy()
     }
 }

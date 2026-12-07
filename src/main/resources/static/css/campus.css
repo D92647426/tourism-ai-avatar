@@ -220,6 +220,17 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
 .voice-button { background: #edf4f8; color: var(--ink); }
 .voice-button:hover { background: #d8ebf5; }
 .controls { display: flex; align-items: center; gap: 5px 14px; flex-wrap: wrap; margin-top: 8px; }
+.arrival-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding-top: 8px; color: #496078; font-size: 13px; }
+.arrival-controls[hidden], .arrival-card[hidden], .app-connection[hidden] { display: none; }
+.arrival-controls select { color: #1a3555; border: 1px solid #b9cadb; border-radius: 8px; padding: 6px; background: #fff; }
+.arrival-card { border-inline-start: 3px solid #586581; background: #f1f3f9; padding: 10px 14px; margin-top: 8px; border-radius: 4px 12px 12px 4px; }
+.arrival-card-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.arrival-card h2 { font-size: 16px; margin: 0; color: #1a3555; }
+.arrival-card-heading span, .app-connection { color: #495d76; font-size: 12px; }
+.arrival-card p { color: #233b58; margin: 5px 0 3px; font-size: 14px; line-height: 1.65; }
+.arrival-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; }
+.arrival-actions a { color: #234c73; text-underline-offset: 3px; }
+.app-connection { margin: 7px 0 0; }
 .text-button { background: transparent; color: var(--feather); padding: 4px 0; min-height: 30px; font-size: 12px; border-radius: 3px; }
 .text-button:hover { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .voice-select-label { font-size: 12px; color: var(--feather); display: flex; align-items: center; gap: 6px; }
@@ -271,6 +282,7 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
     to { opacity: 1; clip-path: inset(0 round 18px); }
 }
 @media (max-width: 650px) {
+    body { overflow-y: auto; }
     .brand { padding: 17px 20px 10px; }
     .brand a { font-size: 20px; }
     .brand a span { font-size: 11px; margin-left: 9px; }
@@ -280,6 +292,9 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
     .appearance-panel { top: 78px; right: 16px; padding: 16px; }
     .appearance-option img { height: 125px; }
     .campus-stage { padding: 8px 20px 18px; }
+    .campus-stage:not(.has-scene) { min-height: 300px; }
+    .campus-stage:not(.has-scene) .avatar { width: 100%; }
+    .campus-stage:not(.has-scene) .character { min-height: 165px; }
     .greeting { font-size: 21px; }
     .character { height: 30vh; }
     .has-scene { display: block; padding-top: 0; }

@@ -8,11 +8,21 @@
     var draftRevision = 0, lastSpeech = '嗨，我是燕小北。今天在校园里，想做些什么？';
     var welcomeTimer = null;
     var actions = null;
+    var arrival = null, arrivalEnabled = false, arrivalLoading = null, audienceSelection = null;
+    var mobile = CampusMobile.embedded() ? CampusMobile.create(window.CampusLan,function (connected) {
+        var notice = byId('appConnection');
+        notice.hidden = false;
+        notice.textContent = connected ? '已连接校园问答服务' : '本地导览可用 · 校园问答等待连接';
+    }) : null;
+    if (mobile) {
+        try { byId('campusInput').value = sessionStorage.getItem('campus-app-draft') || ''; } catch (_) {}
+    }
     var avatar = CampusAvatar.create({canvas:byId('avatarCanvas'),fallback:byId('avatarFallback'),onChange:function () { if (actions) actions.refresh(); }});
     var appearance = CampusAppearance.create({avatar:avatar});
     actions = CampusAvatarActions.create({avatar:avatar,getCatalog:function () { return catalog; },closePanel:appearance.close});
     var nonce = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,9);
     async function api(path, body, signal) {
+        if (mobile) return mobile.api(path,body,signal);
         var opts = body === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
         if (signal) opts.signal = signal;
         var response = await AuthGuard.apiFetch(path,opts);
@@ -24,8 +34,14 @@
         return response.json();
     }
     function requestBusy() { return !!active || !!barrier || !ready || disposed; }
+    function rememberMobileDraft() {
+        if (mobile) {
+            try { sessionStorage.setItem('campus-app-draft',byId('campusInput').value); } catch (_) {}
+        }
+    }
     function update() {
         byId('openLocationLab').disabled = !locationLab || disposed;
+        byId('arrivalToggle').disabled = !environment || disposed;
         byId('sendMessage').disabled = requestBusy();
         byId('cancelRequest').hidden = !active;
         byId('retryRequest').hidden = !failed || !!active || !!barrier || !ready;
@@ -88,7 +104,9 @@
         var campusId = environment.campusId() || null, destination = scene.place(context.placeId);
         return {requestId:'campus-' + nonce + '-' + (++serial),conversationId:context.conversationId,
             contextRevision:context.contextRevision,message:message,campusId:campusId,
-            placeId:destination && destination.campusId === campusId ? destination.id : null,audience:context.audience || 'student',origin:origin || 'user',context:environment.snapshot()};
+            placeId:destination && destination.campusId === campusId ? destination.id : null,
+            audience:audienceSelection === 'teacher' ? 'staff' : audienceSelection || context.audience || 'student',
+            origin:origin || 'user',context:environment.snapshot()};
     }
     /** A retry retains the frozen payload; explicit cancellation alone creates a new attempt. */
     async function run(attempt) {
@@ -109,7 +127,9 @@
             if (!active || generation !== own || disposed) return;
             active = null; failed = attempt;
             actions.failed();
-            if (!byId('campusInput').value && draftRevision === attempt.draftRevision) byId('campusInput').value = attempt.message;
+            if (!byId('campusInput').value && draftRevision === attempt.draftRevision) {
+                byId('campusInput').value = attempt.message; rememberMobileDraft();
+            }
             byId('requestStatus').textContent = error.status === 409 ? '这条消息的状态正在同步，请稍后重试。' : '暂时没有收到回答。消息已保留，可以重试。';
             voice.activity('idle');
             if (error.status === 409 && error.code !== 'REQUEST_IN_PROGRESS') {
@@ -128,12 +148,16 @@
     async function submit(message,origin) {
         message = String(message || '').trim();
         if (!message || message.length > 2000 || requestBusy()) return;
+        if (mobile && !mobile.connected()) {
+            byId('requestStatus').textContent = '问答等待连接。可从 App 设置填写服务地址，草稿暂时保留。';
+            return;
+        }
         if (failed && failed.payload) {
             var previousGeneration = generation;
             if (!await cancel() || generation !== previousGeneration + 1) return;
         }
         voice.stop(); clearTimeout(welcomeTimer);
-        if (byId('campusInput').value.trim() === message) byId('campusInput').value = '';
+        if (byId('campusInput').value.trim() === message) { byId('campusInput').value = ''; rememberMobileDraft(); }
         var attempt = {message:message,origin:origin || 'user',payload:payload(message,origin),draftRevision:draftRevision};
         byId('userMessage').textContent = '你说 ' + message; byId('userMessage').hidden = false;
         run(attempt);
@@ -163,7 +187,7 @@
     async function newConversation() {
         var own = ++generation; ready = false;
         if (active) active.controller.abort(); active = null; failed = null; barrier = null;
-        voice.stop(); environment.reset(); scene.clear(); clearTimeout(welcomeTimer);
+        voice.stop(); if (arrival) arrival.reset(); environment.reset(); scene.clear(); clearTimeout(welcomeTimer);
         actions.reset();
         byId('campusChoices').replaceChildren(); byId('referenceLinks').replaceChildren(); byId('userMessage').hidden = true;
         byId('greeting').textContent = '下一段校园时光，想聊些什么？';
@@ -177,20 +201,66 @@
         } catch (_) { if (generation === own) { byId('requestStatus').textContent = '新对话暂未连接，可以重新连接。'; byId('reloadContext').hidden = false; } }
         update();
     }
+    function showArrival(card) {
+        byId('arrivalCard').hidden = !card;
+        if (!card) return;
+        byId('arrivalTitle').textContent = card.title;
+        byId('arrivalIdentity').textContent = (card.simulated ? '模拟到点 · ' : '') + card.role
+            + (card.quiet ? ' · 安静区域' : '');
+        byId('arrivalText').textContent = card.text;
+        byId('arrivalReplay').hidden = card.quiet;
+        var link = byId('arrivalSource');
+        link.hidden = typeof card.source !== 'string' || !/^https:\/\//.test(card.source);
+        if (!link.hidden) link.href = card.source;
+    }
+
+    function configureArrival() {
+        if (arrival || arrivalLoading) return;
+        var hint = byId('arrivalHint');
+        hint.textContent = '正在准备讲解资料…';
+        var files = ['arrival-narration.json','campus-map-points.json'];
+        arrivalLoading = Promise.all(files.map(async function (file) {
+            var response = await fetch('/media/campus/' + file);
+            if (!response.ok) throw new Error('arrival-data-unavailable');
+            return response.json();
+        })).then(function (data) {
+            if (disposed) return;
+            arrival = CampusArrivalGuide.create({catalog:catalog,document:data[0],references:data[1],show:showArrival,
+                isVisible:function () { return !document.hidden && window.CampusAppActive !== false; },
+                canPlay:function () {
+                    var input = byId('campusInput');
+                    return !requestBusy() && !voice.busy() && !locationLab.isOpen()
+                        && !(document.activeElement === input && input.value.trim());
+                },
+                play:function (text) { voice.speak(text); }});
+            arrival.setProfile(byId('arrivalAudience').value || 'student');
+            arrival.setEnabled(arrivalEnabled);
+            arrival.update(environment.snapshot());
+            hint.textContent = '用地图测试模拟到点，或获取设备位置。';
+        }).catch(function () { if (!disposed) hint.textContent = '讲解资料暂未加载，再点一次到点讲解可以重试。'; })
+            .finally(function () { arrivalLoading = null; });
+    }
+
     async function initialize() {
         var read = beginContextRead(), own = generation;
         try {
-            var data = await Promise.all([api('/api/campus/catalog'),api('/api/campus/context')]);
+            var data = mobile ? await mobile.bootstrap() : await Promise.all([api('/api/campus/catalog'),api('/api/campus/context')]);
             if (!ownsContextRead(read)) return;
             checkReadSnapshot(read,data[1]);
             catalog = data[0]; scene = CampusScene.create({catalog:catalog,onChoice:function (message) {
                 if (byId('campusInput').value.trim()) { byId('requestStatus').textContent = '输入框里还有草稿，可以先发送或修改。'; byId('campusInput').focus(); return; } submit(message,'choice');
             },getEnvironment:function () { return environment ? environment.snapshot() : {}; }});
             voice = CampusVoice.create({get:api,avatar:avatar,onActivity:function () { if (environment) environment.update(); },isRequestBusy:requestBusy,
-                readDraft:function () { return byId('campusInput').value; },onDraft:function (text) { byId('campusInput').value = text; },onSubmit:submit});
+                readDraft:function () { return byId('campusInput').value; },onDraft:function (text) {
+                    byId('campusInput').value = text; rememberMobileDraft();
+                },onSubmit:submit});
             environment = CampusEnvironment.create({catalog:catalog,get:api,onBoundary:cancel,
                 isBusy:function () { return requestBusy() || !!byId('campusInput').value.trim() || !!voice && voice.busy() || !!locationLab && locationLab.isOpen(); },
-                onEnvironment:function (snapshot) { scene.updateEnvironment(snapshot); if (locationLab) locationLab.update(snapshot); },
+                onEnvironment:function (snapshot) {
+                    scene.updateEnvironment(snapshot);
+                    if (locationLab) locationLab.update(snapshot);
+                    if (arrival) arrival.update(snapshot);
+                },
                 onQuiet:function (quiet) { if (voice) voice.setQuiet(quiet); },onAccept:function (message) { submit(message,'proactive_accept'); }});
             locationLab = CampusLocationLab.create({catalog:catalog,environment:environment,onState:function () { environment.update(); }});
             adopt(data[1]); byId('requestStatus').textContent = ''; byId('reloadContext').hidden = true; update();
@@ -202,13 +272,30 @@
     }
     byId('campusForm').addEventListener('submit',function (event) { event.preventDefault(); submit(byId('campusInput').value,'user'); });
     byId('campusInput').addEventListener('keydown',function (event) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); submit(byId('campusInput').value,'user'); } });
-    byId('campusInput').addEventListener('input',function () { draftRevision++; if (voice) voice.cancelRecognition(); update(); });
+    byId('campusInput').addEventListener('input',function () { draftRevision++; rememberMobileDraft(); if (voice) voice.cancelRecognition(); update(); });
     byId('cancelRequest').addEventListener('click',cancel);
+    byId('arrivalToggle').addEventListener('click',function () {
+        if (!environment) return;
+        if (arrivalEnabled && !arrival && !arrivalLoading) { configureArrival(); return; }
+        arrivalEnabled = !arrivalEnabled;
+        byId('arrivalToggle').setAttribute('aria-pressed',String(arrivalEnabled));
+        byId('arrivalToggle').textContent = arrivalEnabled ? '讲解已开启' : '到点讲解';
+        byId('arrivalControls').hidden = !arrivalEnabled;
+        environment.setGuideTracking(arrivalEnabled);
+        if (arrival) arrival.setEnabled(arrivalEnabled);
+        else if (arrivalEnabled) configureArrival();
+    });
+    byId('arrivalAudience').addEventListener('change',function () {
+        audienceSelection = byId('arrivalAudience').value;
+        if (arrival) arrival.setProfile(audienceSelection);
+    });
+    byId('arrivalReplay').addEventListener('click',function () { if (arrival) arrival.replay(); });
+    byId('arrivalDismiss').addEventListener('click',function () { if (arrival) arrival.dismiss(); });
     byId('newConversation').addEventListener('click',function () { if (scene && voice && environment) newConversation(); });
     byId('retryRequest').addEventListener('click',function () {
         if (!failed || requestBusy()) return;
         if (!failed.payload) failed.payload = payload(failed.message,failed.origin);
-        if (byId('campusInput').value.trim() === failed.message) byId('campusInput').value = '';
+        if (byId('campusInput').value.trim() === failed.message) { byId('campusInput').value = ''; rememberMobileDraft(); }
         run(failed);
     });
     byId('reloadContext').addEventListener('click',async function () {
@@ -233,6 +320,8 @@
         disposed = true; generation++; clearTimeout(welcomeTimer);
         if (active) { active.controller.abort(); api('/api/campus/cancel',{conversationId:active.attempt.payload.conversationId,requestId:active.attempt.payload.requestId}).catch(function () {}); }
         if (locationLab) locationLab.destroy(); if (voice) voice.destroy(); if (environment) environment.destroy(); if (scene) scene.destroy();
+        if (arrival) arrival.reset();
+        if (mobile) mobile.destroy();
         actions.destroy(); appearance.destroy(); avatar.destroy();
     });
     welcomeTimer = setTimeout(function () { byId('conversation').hidden = false; byId('campusControls').hidden = false; },1400);

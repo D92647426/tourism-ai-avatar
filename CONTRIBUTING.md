@@ -41,7 +41,7 @@ git push -u origin 当前分支名
 - Java 或资源改动：`mvn verify`。
 - 启动与接口验证：`python scripts/smoke_teacher_project.py --jar target/ai-guide-1.0.0.jar`。
 - 文档：`python scripts/check_doc_links.py`。
-- Android 改动在 Android Studio 中验证，说明使用的 SDK/设备；当前 CI 不验证 APK。
+- Android 改动运行 Gradle 测试和打包，并在 Android Studio 或真机验收系统权限与语音。GitHub [Android 构建](.github/workflows/campus-android.yml#L21)提供调试 APK。
 
 不要提交模型 Key、用户数据、聊天记录、编译缓存或自己的 SDK 路径。不向共享分支强推，修改公共接口和全局样式前在 Issue 协调。
 

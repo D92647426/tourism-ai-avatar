@@ -3,12 +3,23 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def campusAssetsDir = layout.buildDirectory.dir('generated/campus-assets')
+def syncCampusAssets = tasks.register('syncCampusAssets', Sync) {
+    from(rootProject.file('../src/main/resources/static')) {
+        include 'campus.html', 'css/campus.css', 'js/campus-*.js', 'js/campus.js'
+        include 'js/security.js', 'js/voice-settings.js', 'js/local-speech.js', 'js/speech-lifecycle.js'
+        include 'vendor/leaflet/**', 'vendor/ruic2d/**', 'media/campus/**'
+    }
+    from(rootProject.file('../src/main/resources/campus/catalog.json')) { into 'offline/campus' }
+    into campusAssetsDir
+}
+
 android {
     namespace 'com.guide.lingshan'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.guide.lingshan"
+        applicationId "com.guide.campus"
         minSdk 24
         targetSdk 34
         versionCode 1
@@ -34,6 +45,12 @@ android {
     buildFeatures {
         viewBinding true
     }
+
+    sourceSets.main.assets.srcDir(campusAssetsDir)
+}
+
+tasks.configureEach {
+    if (name == 'preBuild') dependsOn(syncCampusAssets)
 }
 
 dependencies {
@@ -41,4 +58,7 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.webkit:webkit:1.10.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

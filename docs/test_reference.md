@@ -317,6 +317,10 @@ TEST-060另覆盖[保留场景背景迟到](../tests/frontend/campus-motion.test
 
 本轮最终完整复验Java312、前端300、数据坏样本44、voice3全部通过，文档链接及结构检查通过，隔离JAR景区与校园HTTP冒烟通过。18089运行包的三份前端资源逐字节匹配工作区，并完成打包版桌面及手机浏览器复验。
 
+## TEST-069 Android 客户端到点讲解
+
+运行 `node --test tests/frontend/campus-arrival-mobile.test.js` 和 `gradle -p android :app:testDebugUnitTest :app:assembleDebug`。预期角色文案、同一范围去重、安静馆舍和空服务启动通过，正常接口携带已有会话及 CSRF。失败先检查角色、定位来源、服务地址和资源打包。[前端测试](../tests/frontend/campus-arrival-mobile.test.js#L21) [Android 构建](campus_mobile_client.md#L31)
+
 ## TEST-061 交互地图与虚拟定位
 
 对应REQ-061及[#67](https://github.com/D92647426/tourism-ai-avatar/issues/67)。命令、预期及设备检查见[地图手册](campus_map_lab.md#L44)。

@@ -2,6 +2,10 @@
 
 此表在本轮交付时根据 GitHub 状态核对；后续状态以议题和 PR 页面为准。“已实现”表示代码与验证已提交，只有合并并关闭后才算正式完成。
 
+## 2026-12-07 手机端分工
+
+[议题 #78](https://github.com/D92647426/tourism-ai-avatar/issues/78) 在 `codex/mobile-campus-client` 独立工作树实施 Android 到点讲解与局域网接口。客户端保留燕小北和地图，按角色播放预写讲解。RAG 服务由组员按现有问答契约继续接入，真实到点范围按 [#59](https://github.com/D92647426/tourism-ai-avatar/issues/59) 实地核验。[客户端操作与接口](campus_mobile_client.md#L1)
+
 ## 已合并完成
 
 整合 PR [#27](https://github.com/D92647426/tourism-ai-avatar/pull/27) 已合入 main（ed420be），下列第一轮功能议题均已合并关闭。#14 后续由 PR #28 合入 main（f19098b）。

@@ -189,3 +189,7 @@ REQ-047内部调用参数：GuideChatRequest.create 的 requireCorrectionOn400�
 ## CFG-065 情境动作参数
 
 动作枚举为idle、study、dining、thinking、hungry、happy、confused，默认idle。自动跟随默认开启，为本次页面状态。手动预览8秒，新请求、新对话、取消与隐藏都会结束旧预览。动作资源基址 `/media/campus/yanxiaobei-actions/`，按衣装及姿态分目录。全身横移最多10px、上下跟随3px、倾斜1.8度，表情动作叠加有界重心变化，study保持桌面稳定。上述均为内部常量，修改后运行正常入口及真实schema回归。[动作定义](../src/main/resources/static/js/campus-avatar-actions.js#L5)、[姿态加载](../src/main/resources/static/js/campus-avatar.js#L193)、[回归](../tests/frontend/campus-avatar.test.js#L282)。
+
+## CFG-069 Android 问答服务地址
+
+`lingshan.server_url` 是本机 App 的可选字符串，默认空，通过问答设置保存。支持 HTTP/HTTPS 服务原点，如 `192.168.1.100:8080`。保存新地址会重建校园会话。清空时使用随包目录与到点讲解。用 `gradle -p android :app:testDebugUnitTest` 检查地址解析和连接约定。[配置入口](../android/app/src/main/java/com/guide/lingshan/MainActivity.kt#L574) [地址解析](../android/app/src/main/java/com/guide/lingshan/CampusLanBridge.kt#L25)

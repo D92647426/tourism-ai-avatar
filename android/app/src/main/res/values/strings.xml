@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">旅游AI数字人</string>
+    <string name="app_name">燕小北校园助手</string>
+    <string name="campus_server_settings">问答设置</string>
 </resources>

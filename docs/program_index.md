@@ -207,3 +207,12 @@ REQ-061的坐标起点由[hasRouteOrigin](../src/main/java/com/guide/campus/Camp
 ## REQ-065 角色动作
 
 [CampusAvatarActions.classify/fromTurn](../src/main/resources/static/js/campus-avatar-actions.js#L14)解析正向关键词及结构化场景，[sample](../src/main/resources/static/js/campus-avatar-actions.js#L42)按时间产生有界参数，[create](../src/main/resources/static/js/campus-avatar-actions.js#L55)管理自动、预览及会话边界。[CampusAvatar.setAction](../src/main/resources/static/js/campus-avatar.js#L275)切换姿态并保留衣装、声音及加载版本。[build](../scripts/build_campus_avatar_actions.py#L85)生成12套绑定和摘要。[真实schema回归](../tests/frontend/campus-avatar-assets.test.js#L11)直接调用随包运行库校验每套rig。
+
+## REQ-069 手机到点讲解与局域网问答
+
+| 程序 | 用途 |
+|---|---|
+| [CampusArrivalGuide.create](../src/main/resources/static/js/campus-arrival.js#L28) | 从定位证据识别当前到点，选择身份文案、控制本次入场的语音与回听 |
+| [CampusMobile.bootstrap](../src/main/resources/static/js/campus-mobile.js#L54) | 从同一个局域网服务取得目录与会话，失败时打开随包目录 |
+| [MainActivity.loadCampus](../android/app/src/main/java/com/guide/lingshan/MainActivity.kt#L574) | 用已保存的服务地址建立连接，再加载内置页面 |
+| [CampusLanSession.request](../android/app/src/main/java/com/guide/lingshan/CampusLanBridge.kt#L97) | 按校园接口表转发 JSON，维护连接独立的 Cookie 和 CSRF |

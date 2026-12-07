@@ -9,7 +9,7 @@
 - Spring Boot 2.7.18，Maven，源码目标 Java 8，团队推荐 JDK 17。
 - 校园页使用原生 HTML/CSS/JS 和二维燕小北素材，人物、对话、场景持续联动。
 - 校园 JSON 目录打包进 JAR。旧景区数据、`/index.html` 与管理端继续独立运行。
-- Android 保留 Kotlin、WebView 和原生语音桥接源码，后续单独构建和真机验收。
+- Android 客户端可从打包资源启动，支持到点讲解及配置局域网问答。[手机客户端手册](docs/campus_mobile_client.md#L1)
 
 ## 第一次加入
 

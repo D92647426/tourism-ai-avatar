@@ -182,6 +182,10 @@ REQ-055限定复审补齐无关地点照片切换后的导航闭环。同业务�
 
 [使用与验收](campus_map_lab.md#L1)、[地图](../src/main/resources/static/js/campus-map.js#L34)、[面板](../src/main/resources/static/js/campus-location-lab.js#L5)、[环境](../src/main/resources/static/js/campus-environment.js#L155)、[数据生成](../scripts/update_campus_map.py#L145)。角色选型检索见[RuiC-2D与燕小北娘化调研](ruic2d_yanxiaobei_research.md#L1)。
 
+## REQ-069 手机到点讲解与局域网问答
+
+手机 App 打包燕小北、地图与四种身份的预写讲解。模拟定位进入既定范围时在客户端展示并按语音状态播报。配置局域网后调用同一套校园会话接口，停用服务时保留本地导览。实体设备定位和讲解区分别核验。[手机客户端](campus_mobile_client.md#L1) [到点状态](../src/main/resources/static/js/campus-arrival.js#L28)
+
 ## REQ-062 可动燕小北接入校园助手
 
 对应[议题 #69](https://github.com/D92647426/tourism-ai-avatar/issues/69)。
