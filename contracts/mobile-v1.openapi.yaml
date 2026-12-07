@@ -1,0 +1,303 @@
+openapi: 3.0.3
+info:
+  title: 数字人旅游助手手机端 API
+  version: 0.1.0
+  description: 首版联调草案。实际服务已提供 GET /healthz，其余路径可通过示例模拟。
+servers:
+  - url: http://127.0.0.1:8000
+    description: 本机服务端
+  - url: http://127.0.0.1:4010
+    description: 本机 Prism 模拟服务
+tags:
+  - name: ops
+  - name: mobile
+paths:
+  /healthz:
+    get:
+      tags: [ops]
+      operationId: getHealth
+      summary: 检查网络连通和服务进程状态
+      responses:
+        '200':
+          description: 服务进程可访问
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+              example: {status: ok}
+  /api/v1/mobile/points:
+    get:
+      tags: [mobile]
+      operationId: listPoints
+      summary: 获取可手动选择的已发布点位
+      responses:
+        '200':
+          description: 已发布点位，列表可为空
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PointSummary'
+              examples:
+                published:
+                  value:
+                    items:
+                      - {id: demo-pavilion, name: 示例展亭}
+                empty:
+                  value: {items: []}
+  /api/v1/mobile/geofences/match:
+    post:
+      tags: [mobile]
+      operationId: matchGeofence
+      summary: 根据最新位置匹配一个已发布点位
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationFix'
+            example:
+              latitude: 39.8754
+              longitude: 116.4753
+              coordinate_system: WGS84
+              accuracy_m: 12
+      responses:
+        '200':
+          description: 匹配结果。超出精度阈值时返回 inaccurate。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeofenceMatch'
+              examples:
+                matched:
+                  value: {status: matched, point_id: demo-pavilion}
+                outside:
+                  value: {status: outside, point_id: null}
+                inaccurate:
+                  value: {status: inaccurate, point_id: null}
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/mobile/points/{point_id}/narration:
+    get:
+      tags: [mobile]
+      operationId: getNarration
+      summary: 获取发布中的预写讲解
+      parameters:
+        - name: point_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+          example: demo-pavilion
+      responses:
+        '200':
+          description: 讲解内容和播放提示
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Narration'
+              examples:
+                textOnly:
+                  value:
+                    point_id: demo-pavilion
+                    title: 示例展亭
+                    text: 欢迎来到示例展亭。沿着右侧步道可以到达示例花园。
+                    audio_url: null
+                    motion: speak
+        '404':
+          $ref: '#/components/responses/PointNotFound'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/mobile/chat:
+    post:
+      tags: [mobile]
+      operationId: askGuide
+      summary: 向数字人提交一条旅游问题
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatQuestion'
+            example: {message: 从展亭怎么去花园？, point_id: demo-pavilion}
+      responses:
+        '200':
+          description: 知识库问答结果，包括拒答和资料不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReply'
+              examples:
+                answered:
+                  value:
+                    status: answered
+                    reply: 从示例展亭出发，沿右侧步道步行即可到达示例花园。
+                    sources:
+                      - document_id: demo-route
+                        title: 示例景区游览路线
+                        excerpt: 从示例展亭沿右侧步道步行可到达示例花园。
+                out_of_scope:
+                  value:
+                    status: out_of_scope
+                    reply: 我可以帮你了解本景区的景点、路线和游览服务。
+                    sources: []
+                no_answer:
+                  value:
+                    status: no_answer
+                    reply: 现有导览资料里没有这项信息。你可以咨询景区服务台。
+                    sources: []
+        '404':
+          $ref: '#/components/responses/PointNotFound'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          description: 检索或模型暂不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {code: CHAT_UNAVAILABLE, message: 问答服务暂不可用，请稍后重试。}
+  /api/v1/media/{asset_id}:
+    get:
+      tags: [mobile]
+      operationId: getPublishedAudio
+      summary: 播放已发布讲解的预录音频（可选能力）
+      parameters:
+        - name: asset_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: MP3 音频
+          content:
+            audio/mpeg:
+              schema: {type: string, format: binary}
+        '404':
+          description: 音频不存在或没有发布的讲解引用该音频
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {code: MEDIA_NOT_FOUND, message: 该讲解音频不可用。}
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+components:
+  responses:
+    InvalidRequest:
+      description: 参数格式或字段值不符合契约
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {code: INVALID_REQUEST, message: 请求参数不符合约定。}
+    PointNotFound:
+      description: 点位不存在或已下架
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {code: POINT_NOT_FOUND, message: 该点位不可用。}
+  schemas:
+    ResourceId:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+      description: 服务端生成的稳定 ID
+    PointSummary:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          $ref: '#/components/schemas/ResourceId'
+        name:
+          type: string
+          minLength: 1
+    LocationFix:
+      type: object
+      required: [latitude, longitude, coordinate_system, accuracy_m]
+      properties:
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+        coordinate_system: {type: string, enum: [WGS84]}
+        accuracy_m:
+          type: number
+          minimum: 0
+          description: 设备报告的水平精度，单位为米
+    GeofenceMatch:
+      type: object
+      required: [status, point_id]
+      properties:
+        status:
+          type: string
+          enum: [matched, outside, inaccurate]
+        point_id:
+          type: string
+          nullable: true
+          description: 命中时为点位 ID，其余状态为 null
+    Narration:
+      type: object
+      required: [point_id, title, text, audio_url, motion]
+      properties:
+        point_id:
+          $ref: '#/components/schemas/ResourceId'
+        title: {type: string, minLength: 1}
+        text: {type: string, minLength: 1}
+        audio_url:
+          type: string
+          nullable: true
+          pattern: '^/api/v1/media/[a-z0-9][a-z0-9-]{0,63}$'
+          description: 以 App 的 Base URL 为源解析。为 null 时直接用设备 TTS。
+        motion:
+          type: string
+          nullable: true
+          description: 动作提示。空值和未知动作回退到 App 默认说话动作。
+    ChatQuestion:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '\S'
+          description: 文字问题或语音转写结果
+        point_id:
+          $ref: '#/components/schemas/ResourceId'
+    ChatReply:
+      type: object
+      required: [status, reply, sources]
+      properties:
+        status:
+          type: string
+          enum: [answered, out_of_scope, no_answer]
+        reply: {type: string, minLength: 1}
+        sources:
+          type: array
+          description: 回答时至少有一项来源。拒答或资料不足时为空数组。
+          items:
+            $ref: '#/components/schemas/KnowledgeSource'
+    KnowledgeSource:
+      type: object
+      required: [document_id, title, excerpt]
+      properties:
+        document_id:
+          $ref: '#/components/schemas/ResourceId'
+        title: {type: string, minLength: 1}
+        excerpt: {type: string, minLength: 1}
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, minLength: 1}
+        message: {type: string, minLength: 1}

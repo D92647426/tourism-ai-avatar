@@ -1,43 +1,26 @@
-# Personal configuration and credentials
+# Local configuration and runtime data
 .env
 .env.*
-application-local.yml
-application-local.properties
+.local/
+*.log
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
 *.pem
 *.key
-*.jks
-*.keystore
 
-# Runtime user accounts and chat logs
-data/users.json
-data/users.json.bak*
-data/users.json.tmp*
-data/interactions.json
-*.log
-logs/
-
-# Java, Android and IDE build state
-target/
-build/
-.gradle/
-.idea/
-.claude/
-*.iml
-android/local.properties
-*.class
-*.apk
-*.aab
-*.hprof
-out/
-
-# Optional validation tools and OS files
+# Python and frontend development
 .venv/
-venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+node_modules/
+dist/
+
+# Editor and OS files
+.idea/
 .DS_Store
 Thumbs.db
-
-# Local UI review captures; curated evidence lives in docs/screenshots
-.impeccable/review/
