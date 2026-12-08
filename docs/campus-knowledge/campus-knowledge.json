@@ -1,0 +1,93 @@
+[
+  {
+    "id": "bjut-library-return",
+    "title": "北京工业大学图书馆｜书刊借阅",
+    "url": "https://lib.bjut.edu.cn/info/1152/1078.htm",
+    "entities": [
+      "逸夫图书馆",
+      "图书馆",
+      "图书",
+      "馆"
+    ],
+    "intents": [
+      "还书",
+      "归还",
+      "借还",
+      "还图书",
+      "自助还"
+    ],
+    "point_ids": [
+      "bjut-yifu-library"
+    ],
+    "text": "逸夫图书馆二层总服务台和自助借还机都能还书；南门入口另有全天可用的自助还书机。"
+  },
+  {
+    "id": "bjut-library-borrow",
+    "title": "北京工业大学图书馆｜书刊借阅",
+    "url": "https://lib.bjut.edu.cn/info/1152/1078.htm",
+    "entities": [
+      "逸夫图书馆",
+      "图书馆",
+      "图书",
+      "馆"
+    ],
+    "intents": [
+      "借书",
+      "借阅",
+      "借图书",
+      "续借",
+      "预约图书"
+    ],
+    "point_ids": [
+      "bjut-yifu-library"
+    ],
+    "text": "本校读者可以持本人的借阅证件在逸夫图书馆借阅图书，也可以续借或预约，具体以图书馆借阅规则为准。"
+  },
+  {
+    "id": "bjut-library-food",
+    "title": "北京工业大学图书馆｜图书馆入馆须知",
+    "url": "https://lib.bjut.edu.cn/info/1147/1005.htm",
+    "entities": [
+      "逸夫图书馆",
+      "图书馆",
+      "馆"
+    ],
+    "intents": [
+      "吃东西",
+      "食物",
+      "食品",
+      "饮料",
+      "带水",
+      "进食",
+      "奶茶",
+      "用餐",
+      "带饭",
+      "喝水"
+    ],
+    "point_ids": [
+      "bjut-yifu-library"
+    ],
+    "text": "图书馆不允许带食物或饮料进馆，水除外；馆内不能用餐。"
+  },
+  {
+    "id": "bjut-moon-lake-map",
+    "title": "北工大本科招生网｜校园地图",
+    "url": "https://admissions.bjut.edu.cn/xysh/bgdyx/xydt.htm",
+    "entities": [
+      "月亮湖"
+    ],
+    "intents": [
+      "地图",
+      "校园景观",
+      "景点",
+      "哪里",
+      "位置",
+      "在哪",
+      "介绍"
+    ],
+    "point_ids": [
+      "bjut-moon-lake"
+    ],
+    "text": "月亮湖是北工大本科招生网校园地图列出的校园景观，可以在学校的校园地图里查看。"
+  }
+]
