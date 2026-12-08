@@ -251,6 +251,30 @@
     </main>
   </div>
 
+  <dialog id="provider-config-dialog" aria-labelledby="provider-config-heading">
+    <form id="provider-config-form" class="dialog-body">
+      <h2 id="provider-config-heading">模型配置</h2>
+      <fieldset id="provider-config-fields" class="field-group">
+        <label>Base URL<input id="provider-config-url" type="url" required maxlength="2048" spellcheck="false" placeholder="https://example.com/v1"></label>
+        <label>API Key<input id="provider-config-key" type="password" maxlength="4096" autocomplete="new-password" aria-describedby="provider-config-key-note"></label>
+        <p id="provider-config-key-note" class="input-note"></p>
+        <label id="provider-protocol-field" hidden>接口协议<select id="provider-config-protocol"></select></label>
+        <label id="provider-voice-field" hidden>音色<input id="provider-config-voice" maxlength="120" spellcheck="false" placeholder="留空使用协议默认音色"></label>
+        <label>模型 ID<input id="provider-config-model" maxlength="255" spellcheck="false" placeholder="从列表选择或手动输入"></label>
+        <label id="provider-catalog-field" hidden><span id="provider-catalog-label">可用模型</span><select id="provider-config-catalog" aria-labelledby="provider-catalog-label"></select></label>
+        <div class="action-row provider-probe-actions">
+          <button class="button button-secondary" type="button" id="provider-config-models">获取可用模型</button>
+          <button class="button button-secondary" type="button" id="provider-config-check">测试连接</button>
+        </div>
+        <p id="provider-config-notice" class="notice" role="status"></p>
+      </fieldset>
+      <div class="action-row">
+        <button type="button" class="button button-secondary" id="provider-config-cancel">取消</button>
+        <button type="submit" class="button button-primary" id="provider-config-save">保存</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
     <form method="dialog" class="dialog-body">
       <h2 id="delete-heading">删除资料</h2>

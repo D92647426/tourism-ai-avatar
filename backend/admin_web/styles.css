@@ -176,6 +176,8 @@ dialog { width: min(calc(100% - 2rem), 24rem); padding: 0; border: 1px solid var
 dialog::backdrop { background: rgb(17 35 28 / 53%); }
 .dialog-body { display: grid; gap: 1rem; padding: 1.35rem; }
 .dialog-body .action-row { justify-content: flex-end; }
+#provider-config-dialog { width: min(calc(100% - 2rem), 32rem); }
+#provider-config-dialog .provider-probe-actions { justify-content: flex-start; }
 
 @media (max-width: 1130px) {
   .app-layout { grid-template-columns: 12rem minmax(0, 1fr); }

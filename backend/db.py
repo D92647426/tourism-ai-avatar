@@ -43,6 +43,16 @@ SCHEMA_V1 = (
     "CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
 )
 
+MODEL_PROFILES_SCHEMA = """CREATE TABLE model_profiles (
+    capability TEXT PRIMARY KEY,
+    base_url TEXT NOT NULL,
+    encrypted_key BLOB NOT NULL,
+    model TEXT NOT NULL,
+    protocol TEXT NOT NULL,
+    voice TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0)
+)"""
+
 
 class Database:
     def __init__(self, data_dir: Path):
@@ -75,14 +85,16 @@ class Database:
             connection.execute("PRAGMA journal_mode = WAL")
         with self.write() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1, 2):
+            if version not in (0, 1, 2, 3):
                 raise RuntimeError(f"不支持的数据库版本 {version}。")
             if version == 0:
                 for statement in SCHEMA_V1:
                     connection.execute(statement)
             if version < 2:
                 connection.execute("ALTER TABLE points ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
-                connection.execute("PRAGMA user_version = 2")
+            if version < 3:
+                connection.execute(MODEL_PROFILES_SCHEMA)
+                connection.execute("PRAGMA user_version = 3")
             if demo_data and not connection.execute("SELECT 1 FROM metadata WHERE key = 'demo-seeded'").fetchone():
                 _seed(connection)
 

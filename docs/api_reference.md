@@ -36,10 +36,14 @@
 | ADM-05 | `GET` / `POST /api/v1/admin/knowledge/documents` | 列表 / 用标题、正文、来源和关联点位新建资料 |
 | ADM-06 | `GET` / `PUT` / `DELETE /api/v1/admin/knowledge/documents/{document_id}` | 读取 / 用返回的 `revision` 更新 / 删除知识条目 |
 | ADM-08 | `POST /api/v1/admin/knowledge/reindex` | 按当前向量配置重建全部索引，返回 `indexed` |
-| ADM-09 | `GET /api/v1/admin/providers`、`POST /api/v1/admin/providers/{capability}/check` | 查看服务和索引状态，逐项校验 `chat`、`embedding`、`asr`、`tts` |
+| ADM-09 | `GET /api/v1/admin/providers`、`POST /api/v1/admin/providers/{capability}/check` | 获取模型设置、`has_key` 和索引状态；支持提交配置草稿试跑模型，模型留空时校验列表接口 |
 | ADM-10 | `DELETE /api/v1/admin/auth/session` | 撤销当前令牌，返回 `204` |
+| ADM-11 | `PUT /api/v1/admin/providers/{capability}` | 用 `base_url`、`model`、`revision` 及可选的 `api_key`、语音 `protocol` 和 `voice` 保存本机配置，后续请求使用新模型 |
+| ADM-12 | `POST /api/v1/admin/providers/{capability}/models` | 用已有配置或草稿查询供应商，返回 `items` 中的模型 `id`；供应商无列表时返回 `MODEL_LIST_UNAVAILABLE` |
 
 保存点位或讲解时返回新的 `revision`。旧版本返回 `409 EDIT_CONFLICT`，编辑器可重新打开对应点位读取新数据。
+
+模型能力取 `chat`、`embedding`、`asr` 或 `tts`。保存模型配置也校验修订号。测试和查询模型时保留原生效配置，填写新 Base URL 时需要该地址的 Key。API Key 只接收写入，提交新 Key 使用本机管理地址或 HTTPS。向量地址或模型变更后可用 ADM-08 重建索引。[模型配置](model-configuration.md#在管理端选择模型)
 
 ## 接口匹配
 
@@ -48,7 +52,7 @@
 | 手机连电脑 | OPS-01 | App 可设置 Base URL，真机访问健康检查 | 待认领 / 待认领 | 待真机 |
 | 进点及手动播放 | MOB-01、MOB-02、MOB-03、MOB-06 | 坐标、点位 ID、讲解音频的相对路径 | 待认领 / 待认领 | 待真机 |
 | 语音问答 | MOB-07、MOB-04、MOB-08 | 上传格式、转写文本、问答状态和 WAV | 待认领 / 待认领 | PC 已通过真实云验收，待手机联调 |
-| PC 发布内容 | ADM-01～ADM-06、ADM-08～ADM-10 | 登录、上下架、知识索引、模型配置检查 | 服务端与 PC 管理端 | 已通过浏览器和真实云接口验收 |
+| PC 发布内容 | ADM-01～ADM-06、ADM-08～ADM-12 | 登录、上下架、知识索引和手动模型配置 | 服务端与 PC 管理端 | 由浏览器和接口测试验收 |
 | 新增场景 | 待填写 | 待填写 | 待认领 / 待认领 | 待填写 |
 
 ## 接口需求

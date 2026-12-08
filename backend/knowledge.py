@@ -16,6 +16,7 @@ CHUNK_SIZE = 420
 CHUNK_OVERLAP = 45
 EVIDENCE_LIMIT = 3
 POINT_SCORE_BONUS = 0.06
+EMBEDDING_SIGNATURE_KEY = "active-embedding-signature"
 DOCUMENT_DETAILS = """SELECT d.*, (
     SELECT json_group_array(p.point_id) FROM document_points p WHERE p.document_id = d.id
 ) AS point_ids FROM documents d"""
@@ -66,12 +67,15 @@ def _document_changed() -> ServiceError:
 
 
 class Knowledge:
-    def __init__(self, database: Database, cloud: CloudProviders, signature: str, minimum_score: float):
+    def __init__(
+        self, database: Database, cloud: CloudProviders, signature: str, minimum_score: float,
+        *, reindex_lock: Lock | None = None,
+    ):
         self.database = database
         self.cloud = cloud
         self.signature = signature
         self.minimum_score = minimum_score
-        self._reindex_lock = Lock()
+        self._reindex_lock = reindex_lock if reindex_lock is not None else Lock()
 
     @staticmethod
     def _find(connection: sqlite3.Connection, document_id: str) -> sqlite3.Row:
@@ -112,6 +116,11 @@ class Knowledge:
         )
         connection.execute("UPDATE documents SET index_signature = ? WHERE id = ?", (self.signature, document_id))
 
+    def _require_current_embedding(self, connection: sqlite3.Connection) -> None:
+        row = connection.execute("SELECT value FROM metadata WHERE key = ?", (EMBEDDING_SIGNATURE_KEY,)).fetchone()
+        if row is not None and row["value"] != self.signature:
+            raise ServiceError(409, "EMBEDDING_CONFIG_CHANGED", "向量模型在处理期间已更新，请重新保存资料或重建索引。")
+
     def list_documents(self) -> list[dict]:
         with self.database.read() as connection:
             return [_detail(row, include_body=False) for row in connection.execute(DOCUMENT_DETAILS + " ORDER BY d.title, d.id")]
@@ -131,6 +140,7 @@ class Knowledge:
         vectors = self._index_vectors([f"{data.title}\n{text}" for text in parts])
         url = str(data.source_url) if data.source_url is not None else None
         with self.database.write() as connection:
+            self._require_current_embedding(connection)
             if document_id:
                 result = connection.execute(
                     "UPDATE documents SET title = ?, body = ?, source_url = ?, revision = revision + 1 WHERE id = ? AND revision = ?",
@@ -181,6 +191,7 @@ class Knowledge:
             for text in document_parts
         ]))
         with self.database.write() as connection:
+            self._require_current_embedding(connection)
             if connection.execute(query).fetchall() != documents:
                 raise _document_changed()
             for document, document_parts in zip(documents, parts, strict=True):

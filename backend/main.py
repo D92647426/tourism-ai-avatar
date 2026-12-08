@@ -16,8 +16,8 @@ from .audio import AudioError
 from .db import Database
 from .errors import ServiceError
 from .guide import Guide
-from .knowledge import Knowledge
 from .mobile_api import mobile_router
+from .model_profiles import ActiveModels, ModelProfiles
 from .providers import CloudProviders
 from .settings import Settings
 
@@ -30,11 +30,11 @@ def create_app(settings: Settings | None = None, providers: CloudProviders | Non
     database = Database(settings.data_dir)
     cloud = providers or CloudProviders(settings.chat, settings.embedding, settings.asr, settings.tts)
     guide = Guide(database)
-    knowledge = Knowledge(database, cloud, settings.embedding_signature, settings.rag_min_score)
+    models = ModelProfiles(database, settings, cloud)
 
-    async def index_demo_material() -> None:
+    async def index_demo_material(active: ActiveModels) -> None:
         try:
-            await run_in_threadpool(knowledge.reindex, pending_only=True)
+            await run_in_threadpool(active.knowledge.reindex, pending_only=True)
         except ServiceError as error:
             LOGGER.warning("Initial knowledge indexing incomplete: %s", error.code)
 
@@ -43,8 +43,9 @@ def create_app(settings: Settings | None = None, providers: CloudProviders | Non
         initialization = None
         try:
             await run_in_threadpool(database.initialize, settings.demo_data)
-            if settings.embedding.configured:
-                initialization = asyncio.create_task(index_demo_material())
+            active = await run_in_threadpool(models.initialize)
+            if active.settings.embedding.configured:
+                initialization = asyncio.create_task(index_demo_material(active))
             yield
         finally:
             if initialization is not None:
@@ -90,8 +91,8 @@ def create_app(settings: Settings | None = None, providers: CloudProviders | Non
     def redirect_to_admin() -> RedirectResponse:
         return RedirectResponse("/admin/")
 
-    application.include_router(admin_router(settings, guide, knowledge, cloud))
-    application.include_router(mobile_router(guide, knowledge, cloud))
+    application.include_router(admin_router(settings, guide, models))
+    application.include_router(mobile_router(guide, models))
     application.mount("/admin", StaticFiles(directory=Path(__file__).with_name("admin_web"), html=True), name="admin")
     return application
 

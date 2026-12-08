@@ -14,6 +14,7 @@ import httpx2
 _JSON_LIMIT = 2 * 1024**2
 _WAV_LIMIT = 32 * 1024**2
 _TIMEOUT = httpx2.Timeout(45.0, connect=5.0, pool=5.0)
+_BAILIAN_CAPABILITIES = {"chat": "TG", "embedding": "TR", "asr": "ASR", "tts": "TTS"}
 # Some speech providers use streaming sizes even for a completed download.
 _WAV_PLACEHOLDER_SIZES = {0xFFFFFFFF: 0xFFFFFFFF, 0x7FFFFFBF: 0x7FFFFF9B}
 
@@ -46,10 +47,31 @@ class ModelConfig:
 
 
 class ProviderError(Exception):
-    def __init__(self, capability: str, kind: str):
+    def __init__(self, capability: str, kind: str, status: int | None = None):
         super().__init__(f"{capability}: {kind}")
         self.capability = capability
         self.kind = kind
+        self.status = status
+
+
+def normalize_base_url(value: str) -> str:
+    value = value.strip()
+    if any(character.isspace() or ord(character) < 32 or character in "\\?#" for character in value):
+        raise ValueError("invalid base URL")
+    base = urlsplit(value)
+    if base.scheme not in ("http", "https") or not base.hostname or base.username is not None or base.port == 0:
+        raise ValueError("invalid base URL")
+    return urlunsplit((base.scheme, base.netloc.lower(), base.path.rstrip("/"), "", ""))
+
+
+def _model_ids(rows: Any, capability: str, field: str) -> list[str]:
+    if not isinstance(rows, list):
+        raise ProviderError(capability, "invalid_response")
+    values = [row.get(field) for row in rows if isinstance(row, dict)]
+    ids = [value for value in values if isinstance(value, str) and value.strip() and len(value) <= 255]
+    if rows and not ids:
+        raise ProviderError(capability, "invalid_response")
+    return ids
 
 
 def _json_object(raw: bytes | str, capability: str) -> dict[str, Any]:
@@ -136,7 +158,7 @@ class CloudProviders:
                         kind = "configuration"
                     else:
                         kind = "unavailable"
-                    raise ProviderError(capability, kind)
+                    raise ProviderError(capability, kind, status)
                 body = bytearray()
                 for chunk in response.iter_bytes(chunk_size=65536):
                     if len(body) + len(chunk) > limit:
@@ -161,25 +183,67 @@ class CloudProviders:
         if not config.configured:
             raise ProviderError(capability, "configuration")
         try:
-            base = urlsplit(config.base_url)
-            if (
-                base.scheme not in ("http", "https")
-                or not base.hostname
-                or base.username
-                or base.query
-                or base.fragment
-            ):
-                raise ValueError
+            base_url = normalize_base_url(config.base_url)
         except ValueError:
             raise ProviderError(capability, "configuration") from None
         return self._request(
             capability,
             "POST",
-            config.base_url.rstrip("/") + path,
+            base_url + path,
             limit,
             headers={"Authorization": f"Bearer {config.api_key}"},
             **kwargs,
         )
+
+    def list_models(self, capability: str) -> list[str]:
+        config = getattr(self, capability)
+        if not config.api_key:
+            raise ProviderError(capability, "configuration")
+        try:
+            base_url = normalize_base_url(config.base_url)
+        except ValueError:
+            raise ProviderError(capability, "configuration") from None
+        base = urlsplit(base_url)
+        host = base.hostname or ""
+        is_bailian = host.endswith(".maas.aliyuncs.com") or host in {
+            "dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com",
+        }
+        headers = {"Authorization": f"Bearer {config.api_key}"}
+        try:
+            if is_bailian and base.path in ("/compatible-mode/v1", "/api/v1"):
+                url = urlunsplit(base._replace(path="/api/v1/models"))
+                ids = self._list_bailian_models(capability, url, headers)
+            else:
+                raw = self._request(capability, "GET", base_url + "/models", _JSON_LIMIT, headers=headers)
+                ids = _model_ids(_json_object(raw, capability).get("data"), capability, "id")
+        except ProviderError as error:
+            if error.status in (404, 405, 501):
+                raise ProviderError(capability, "models_unavailable") from None
+            raise
+        return sorted(set(ids))
+
+    def _list_bailian_models(self, capability: str, url: str, headers: dict[str, str]) -> list[str]:
+        ids = []
+        scanned = 0
+        for page in range(1, 21):
+            raw = self._request(
+                capability, "GET", url, _JSON_LIMIT, headers=headers,
+                params={"capabilities": _BAILIAN_CAPABILITIES[capability], "page_no": page, "page_size": 100},
+            )
+            result = _json_object(raw, capability)
+            output = result.get("output")
+            if result.get("success") is not True or not isinstance(output, dict):
+                raise ProviderError(capability, "invalid_response")
+            total, rows = output.get("total"), output.get("models")
+            if type(total) is not int or total < 0 or not isinstance(rows, list):
+                raise ProviderError(capability, "invalid_response")
+            ids.extend(_model_ids(rows, capability, "model"))
+            scanned += len(rows)
+            if scanned >= total:
+                return ids
+            if not rows:
+                break
+        raise ProviderError(capability, "invalid_response")
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors = []

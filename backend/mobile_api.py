@@ -8,7 +8,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from .audio import MAX_UPLOAD_BYTES, AudioError, normalize_audio
 from .errors import ServiceError, provider_explanation
 from .guide import Guide
-from .knowledge import Knowledge
+from .model_profiles import ModelProfiles
 from .models import ChatInput, Location, ResourceId, SynthesisInput
 from .providers import CloudProviders, ProviderError
 from .rag import ask
@@ -64,7 +64,7 @@ async def _audio_from_upload(request: Request) -> bytes:
         await form.close()
 
 
-def mobile_router(guide: Guide, knowledge: Knowledge, cloud: CloudProviders) -> APIRouter:
+def mobile_router(guide: Guide, models: ModelProfiles) -> APIRouter:
     router = APIRouter(prefix="/api/v1/mobile", tags=["mobile"])
 
     @router.get("/points", operation_id="listPoints")
@@ -84,10 +84,11 @@ def mobile_router(guide: Guide, knowledge: Knowledge, cloud: CloudProviders) -> 
         response_class=Response, responses=WAV_RESPONSE,
     )
     def get_narration_audio(point_id: ResourceId) -> Response:
-        return _wav(cloud, guide.public_narration(point_id)["text"])
+        return _wav(models.current().cloud, guide.public_narration(point_id)["text"])
 
     @router.post("/speech/transcriptions", operation_id="transcribeSpeech", openapi_extra=TRANSCRIPTION_BODY)
     async def transcribe(request: Request) -> dict[str, str]:
+        cloud = models.current().cloud
         data = await _audio_from_upload(request)
         wav = await run_in_threadpool(normalize_audio, data)
         try:
@@ -98,11 +99,12 @@ def mobile_router(guide: Guide, knowledge: Knowledge, cloud: CloudProviders) -> 
 
     @router.post("/speech/synthesize", operation_id="synthesizeSpeech", response_class=Response, responses=WAV_RESPONSE)
     def synthesize(request: SynthesisInput) -> Response:
-        return _wav(cloud, request.text)
+        return _wav(models.current().cloud, request.text)
 
     @router.post("/chat", operation_id="askGuide")
     def chat(question: ChatInput) -> dict:
+        active = models.current()
         point_name = guide.public_point_name(question.point_id) if question.point_id else None
-        return ask(cloud, knowledge, question.message, question.point_id, point_name)
+        return ask(active.cloud, active.knowledge, question.message, question.point_id, point_name)
 
     return router

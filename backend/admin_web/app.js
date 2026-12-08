@@ -12,7 +12,7 @@ const views = {
   experience: ["导览体验", "在浏览器测试点位触发、讲解播报和景区问答。"],
   points: ["点位与讲解", "维护 WGS84 围栏、讲解稿和游客可见状态。"],
   knowledge: ["知识库", "维护景区问答使用的资料、来源与检索索引。"],
-  providers: ["服务诊断", "查看服务端模型配置，分别测试四项云服务。"],
+  providers: ["服务诊断", "配置并测试问答、向量、语音识别和语音合成。"],
 };
 
 const providerLabels = {
@@ -55,6 +55,7 @@ let manualQuestionPoint = false;
 let audioInput = null;
 let recording = null;
 let providerRefresh = null;
+let editingProvider = null;
 
 function notice(id, message = "", tone = "neutral") {
   const node = byId(id);
@@ -140,7 +141,12 @@ function syncControls() {
   byId("play-answer").disabled = !answer?.reply || pending.has("answer-audio");
   for (const [capability, row] of providerRows) {
     row.button.disabled = !row.configured || pending.has(`provider-${capability}`);
+    row.edit.disabled = !row.info || pending.has("providers");
   }
+  const configBusy = pending.has("provider-config");
+  byId("provider-config-fields").disabled = configBusy;
+  byId("provider-config-cancel").disabled = configBusy;
+  byId("provider-config-save").disabled = configBusy;
 }
 
 async function perform(key, statusId, progress, operation) {
@@ -204,6 +210,9 @@ function endSession(message = "") {
   pending.clear();
   providerRefresh = null;
   closeRecording();
+  if (byId("provider-config-dialog").open) byId("provider-config-dialog").close();
+  byId("provider-config-key").value = "";
+  editingProvider = null;
   if (byId("delete-dialog").open) byId("delete-dialog").close("cancel");
   byId("delete-description").textContent = "";
   byId("app-view").hidden = true;
@@ -576,12 +585,18 @@ function buildProviderRows() {
     const status = createNode("span", "待读取", "badge");
     const model = createNode("p", "", "provider-model");
     const button = createNode("button", "测试连接", "button button-secondary");
+    const edit = createNode("button", "配置", "button button-secondary");
+    const actions = createNode("div", undefined, "action-row");
     const result = createNode("p", "", "notice");
     result.id = `provider-${capability}-notice`;
     result.setAttribute("role", "status");
     button.type = "button";
     button.disabled = true;
     button.setAttribute("aria-label", `测试${label}连接`);
+    edit.type = "button";
+    edit.disabled = true;
+    edit.setAttribute("aria-label", `配置${label}`);
+    edit.addEventListener("click", () => openProviderConfig(capability));
     button.addEventListener("click", () => {
       perform(`provider-${capability}`, result.id, "正在测试连接…", async (current) => {
         const response = await request(`${providerPath}/${capability}/check`, { method: "POST", admin: true });
@@ -592,15 +607,17 @@ function buildProviderRows() {
       });
     });
     details.append(createNode("h3", label), status, model);
-    row.append(details, button, result);
+    actions.append(edit, button);
+    row.append(details, actions, result);
     byId("provider-list").append(row);
-    providerRows.set(capability, { status, model, button, configured: false });
+    providerRows.set(capability, { status, model, button, edit, info: null, configured: false });
   }
 }
 
 function renderProviderStatus(providers, index) {
   for (const [capability, row] of providerRows) {
     const info = providers.find((item) => item.name === capability);
+    row.info = info ?? null;
     row.configured = Boolean(info?.configured);
     if (info) badge(row.status, info.configured ? "已配置" : "未配置", info.configured ? "success" : "warning");
     else badge(row.status, "待读取", "neutral");
@@ -635,6 +652,124 @@ async function refreshProviders(afterMutation = false) {
   if (providerRefresh === refresh) providerRefresh = null;
 }
 byId("refresh-providers").addEventListener("click", () => refreshProviders());
+
+function clearProviderCatalog() {
+  byId("provider-config-catalog").replaceChildren();
+  byId("provider-catalog-field").hidden = true;
+}
+
+function openProviderConfig(capability) {
+  const info = providerRows.get(capability)?.info;
+  if (!session || !info) return;
+  editingProvider = { capability, revision: info.revision };
+  byId("provider-config-form").reset();
+  clearProviderCatalog();
+  notice("provider-config-notice");
+  byId("provider-config-heading").textContent = `配置${providerLabels[capability]}`;
+  byId("provider-config-url").value = info.base_url || "";
+  byId("provider-config-model").value = info.model || "";
+  byId("provider-config-key").disabled = !window.isSecureContext;
+  byId("provider-config-key-note").textContent = !window.isSecureContext
+    ? "请在本机管理地址或 HTTPS 页面输入新的 API Key。"
+    : info.has_key ? "地址相同时留空可沿用已保存的 API Key。" : "输入此服务的 API Key。";
+
+  const speech = capability === "asr" || capability === "tts";
+  byId("provider-protocol-field").hidden = !speech;
+  const protocol = byId("provider-config-protocol");
+  if (speech) {
+    const native = capability === "asr" ? "dashscope_chat" : "dashscope_tts";
+    protocol.replaceChildren(new Option("百炼语音", native), new Option("OpenAI 兼容音频", "openai_audio"));
+    protocol.value = info.protocol || native;
+  }
+  byId("provider-voice-field").hidden = capability !== "tts";
+  byId("provider-config-voice").value = info.voice || "";
+  byId("provider-config-dialog").showModal();
+  byId("provider-config-url").focus();
+}
+
+function readProviderDraft() {
+  if (!editingProvider || !byId("provider-config-url").reportValidity()) return null;
+  const draft = { base_url: inputText("provider-config-url"), model: inputText("provider-config-model") };
+  const key = inputText("provider-config-key");
+  if (key) draft.api_key = key;
+  if (!byId("provider-protocol-field").hidden) draft.protocol = inputText("provider-config-protocol");
+  if (!byId("provider-voice-field").hidden) draft.voice = inputText("provider-config-voice");
+  return draft;
+}
+
+byId("provider-config-models").addEventListener("click", () => {
+  const draft = readProviderDraft();
+  if (!draft) return;
+  const { capability } = editingProvider;
+  clearProviderCatalog();
+  perform("provider-config", "provider-config-notice", "正在获取可用模型…", async (current) => {
+    const { items } = await request(`${providerPath}/${capability}/models`, { method: "POST", json: draft, admin: true });
+    if (!current()) return;
+    if (!items.length) {
+      notice("provider-config-notice", "服务未返回可用模型，可以手动输入模型 ID。", "warning");
+      return;
+    }
+    const select = byId("provider-config-catalog");
+    select.replaceChildren(new Option("选择模型", ""), ...items.map((item) => new Option(item.id, item.id)));
+    byId("provider-catalog-field").hidden = false;
+    notice("provider-config-notice", `已获取 ${items.length} 个模型。`, "success");
+    select.focus();
+  });
+});
+
+byId("provider-config-catalog").addEventListener("change", (event) => {
+  if (event.target.value) byId("provider-config-model").value = event.target.value;
+  notice("provider-config-notice");
+});
+for (const id of ["provider-config-url", "provider-config-key", "provider-config-protocol"]) {
+  byId(id).addEventListener("input", () => {
+    clearProviderCatalog();
+    notice("provider-config-notice");
+  });
+}
+for (const id of ["provider-config-model", "provider-config-voice"]) {
+  byId(id).addEventListener("input", () => notice("provider-config-notice"));
+}
+
+byId("provider-config-check").addEventListener("click", () => {
+  const draft = readProviderDraft();
+  if (!draft) return;
+  const { capability } = editingProvider;
+  perform("provider-config", "provider-config-notice", "正在测试连接…", async (current) => {
+    const result = await request(`${providerPath}/${capability}/check`, { method: "POST", json: draft, admin: true });
+    if (!current()) return;
+    notice("provider-config-notice", result.mode === "catalog" ? "地址和凭据验证通过。选定模型后可测试实际调用。" : "连接检查通过。", "success");
+  });
+});
+
+byId("provider-config-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const draft = readProviderDraft();
+  if (!draft) return;
+  if (!draft.model) {
+    notice("provider-config-notice", "请选择或填写模型 ID。", "error");
+    byId("provider-config-model").focus();
+    return;
+  }
+  const { capability, revision } = editingProvider;
+  perform("provider-config", "provider-config-notice", "正在保存配置…", async (current) => {
+    await request(`${providerPath}/${capability}`, { method: "PUT", json: { ...draft, revision }, admin: true });
+    if (!current()) return;
+    byId("provider-config-dialog").close();
+    notice(`provider-${capability}-notice`, "模型配置已保存。", "success");
+    await refreshProviders(true);
+  });
+});
+
+byId("provider-config-cancel").addEventListener("click", () => byId("provider-config-dialog").close());
+byId("provider-config-dialog").addEventListener("cancel", (event) => {
+  if (pending.has("provider-config")) event.preventDefault();
+});
+byId("provider-config-dialog").addEventListener("close", () => {
+  editingProvider = null;
+  byId("provider-config-form").reset();
+  clearProviderCatalog();
+});
 
 function clearAudio(player) {
   if (!player.hasAttribute("src")) return;
