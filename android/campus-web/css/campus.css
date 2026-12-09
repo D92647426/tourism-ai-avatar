@@ -226,6 +226,13 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visi
 .arrival-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding-top: 8px; color: #496078; font-size: 13px; }
 .arrival-controls[hidden], .arrival-card[hidden], .app-connection[hidden] { display: none; }
 .arrival-controls select { color: #1a3555; border: 1px solid #b9cadb; border-radius: 8px; padding: 6px; background: #fff; }
+.simulation-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 0 16px; margin-top: 8px; padding: 2px 12px; border: 1px solid #ead9bc; border-radius: 10px;
+    color: #694215; background: #fff7e8; font-size: 13px; }
+.simulation-controls[hidden] { display: none; }
+.simulation-controls p { display: flex; gap: 8px; margin: 6px 0; }
+.simulation-actions { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.simulation-actions .text-button { min-height: 44px; }
 .arrival-card { border-inline-start: 3px solid #586581; background: #f1f3f9; padding: 10px 14px; margin-top: 8px; border-radius: 4px 12px 12px 4px; }
 .arrival-card-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .arrival-card h2 { font-size: 16px; margin: 0; color: #1a3555; }

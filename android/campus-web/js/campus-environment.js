@@ -24,19 +24,19 @@
         // Timestamps are observations. Only identity/lifecycle boundaries begin a new physical epoch.
         function syncEnvironment(position) {
             var identity = JSON.stringify([context.conversationId,campusId(),simulated,enabled,document.hidden,
-                position && position.placeId,position && position.source]);
+                position && position.placeId,position && position.source,position && position.outside]);
             if (identity !== environmentIdentity) {
                 environmentIdentity = identity; environmentRevision++; recheck = null;
             }
         }
         function update() {
             if (disposed) return;
-            var busy = options.isBusy(), position = physicalPosition();
+            var busy = options.isBusy(), position = physicalPosition(), quietArea = quiet();
             syncEnvironment(position);
             companion.update({visible:visible(), busy:busy, contextRevision:context.contextRevision || 0,
                 environmentRevision:environmentRevision,
                 campusId:campusId(), placeId:position && position.placeId,
-                position:position, hour:hour(), simulated:simulated, quiet:quiet()});
+                position:position, hour:hour(), simulated:simulated, quiet:quietArea});
             currentOffer = companion.offer();
             byId('proactiveOffer').hidden = !currentOffer;
             if (currentOffer) byId('offerMessage').textContent = currentOffer.message;
@@ -46,6 +46,7 @@
                 : '真实时间 ' + clockText + ' · 上海 · ' + (serverOffset === null ? '设备时间' : '服务器校时');
             byId('environmentStatus').dataset.simulated = String(simulated);
             byId('positionStatus').textContent = p ? (simulated ? '模拟位置 ' : '已确认在 ') + p.name
+                : position && position.outside ? '模拟位置已离开讲解范围'
                 : position ? (simulated ? '模拟坐标，具体建筑未指定' : '已获取设备位置，具体建筑未确认') : '当前位置未确认';
             byId('companionToggle').textContent = enabled ? '陪伴已开' : '开启陪伴';
             byId('companionToggle').setAttribute('aria-pressed', String(enabled));
@@ -54,9 +55,8 @@
             byId('recheckPosition').hidden = !canRecheck;
             byId('recheckHelp').hidden = !enabled || simulated || !confirmedPosition || document.hidden;
             recheck = canRecheck ? {revision:environmentRevision,placeId:confirmedPosition.placeId,timestamp:confirmedPosition.timestamp} : null;
-            options.onQuiet(quiet());
             if (typeof options.onEnvironment === 'function') {
-                try { options.onEnvironment(snapshot(), !simulated && devicePosition ? Object.assign({},devicePosition) : null); }
+                try { options.onEnvironment(snapshot(), !simulated && devicePosition ? Object.assign({},devicePosition) : null, quietArea); }
                 catch (error) { console.error('校园环境订阅更新失败',error); }
             }
         }
@@ -157,25 +157,34 @@
          */
         async function applyVirtualPosition(input) {
             var next = virtualInput(input);
-            if (disposed || document.hidden) return false;
+            var clock = new Date(Date.now() + 8 * 3600000);
+            clock.setUTCHours(next.hour - 8,next.minute,0,0);
+            return setVirtualPosition(next.campusId,next.position,clock.getTime());
+        }
+        async function setVirtualPosition(nextCampusId, position, time) {
+            if (disposed || !visible()) return false;
             var intent = ++actionGeneration;
             try { if (await options.onBoundary() === false) return false; }
             catch (_) { return false; }
-            if (intent !== actionGeneration || disposed || document.hidden) return false;
-            resetEvidence(); simulated = true; simulatedCampusId = next.campusId; manualSimulation = true;
-            var clock = new Date(Date.now() + 8 * 3600000);
-            clock.setUTCHours(next.hour - 8,next.minute,0,0); demoTime = clock.getTime();
+            if (intent !== actionGeneration || disposed || !visible()) return false;
+            resetEvidence(); simulated = true; simulatedCampusId = nextCampusId; manualSimulation = true;
+            demoTime = time;
             demoAnchor = Date.now();
-            simulatedPosition = Object.assign({},next.position,{timestamp:demoTime});
-            enabled = true; companion.setEnabled(true);
+            simulatedPosition = Object.assign({},position,{timestamp:demoTime});
+            companion.setEnabled(true);
             byId('weatherStatus').textContent = '模拟天气 晴 18℃'; weatherEvidence(null); update();
             byId('demoPanel').hidden = true; byId('demoToggle').setAttribute('aria-expanded','false');
             return true;
         }
+        /** Leave all local narration areas while keeping the demo campus and clock. */
+        async function simulateDeparture() {
+            if (!simulated || !simulatedPosition || simulatedPosition.outside) return false;
+            return setVirtualPosition(simulatedCampusId,{source:'simulated',outside:true},now());
+        }
         /** REQ-061: a deliberate clock advance supplies the next sample at the same virtual point. */
         function advanceSimulation(seconds) {
             if (seconds === undefined) seconds = 30;
-            if (!simulated || !simulatedPosition || document.hidden || disposed
+            if (!simulated || !simulatedPosition || !visible() || disposed
                     || !Number.isSafeInteger(seconds) || seconds < 1 || seconds > 3600) return false;
             demoTime = now() + seconds * 1000; demoAnchor = Date.now();
             simulatedPosition = Object.assign({},simulatedPosition,{timestamp:demoTime}); update(); return true;
@@ -183,7 +192,7 @@
         async function startDemo(id) {
             var p = place(id), operation = applyVirtualPosition({campusId:p.campusId,placeId:id,hour:12,minute:0});
             var intent = actionGeneration;
-            if (!await operation || intent !== actionGeneration || disposed || document.hidden) return;
+            if (!await operation || intent !== actionGeneration || disposed || !visible()) return;
             manualSimulation = false;
             var token = generation;
             demoTimer = setTimeout(function () {
@@ -193,18 +202,22 @@
             }, 1000);
         }
         async function exitDemo() {
-            if (disposed) return false;
+            if (disposed || !simulated) return false;
             var intent = ++actionGeneration;
             var exiting = {conversationId:context.conversationId}; exitBoundary = exiting;
             var boundary;
             try { boundary = Promise.resolve(options.onBoundary()); } catch (_) { boundary = Promise.resolve(false); }
-            resetEvidence(); simulated = false; simulatedCampusId = null; manualSimulation = false; weather = null; weatherEvidence(null); update();
+            resetEvidence(); simulated = false; simulatedCampusId = null; manualSimulation = false; weather = null;
+            companion.setEnabled(enabled);
+            weatherEvidence(null); update();
             var synced; try { synced = await boundary; } catch (_) { synced = false; }
             if (exitBoundary === exiting) exitBoundary = null;
-            if (intent === actionGeneration && !disposed && !document.hidden) {
+            if (intent === actionGeneration && !disposed && visible()) {
                 // Cancellation may echo the server's pre-demo confirmation. Leaving the demo
                 // explicitly discards it before establishing fresh real-world evidence.
-                resetEvidence(); locate();
+                resetEvidence();
+                if (locationRequested) locate();
+                else loadWeather(generation);
                 return synced !== false;
             }
             return false;
@@ -243,7 +256,7 @@
         byId('acceptOffer').addEventListener('click', accept);
         byId('dismissOffer').addEventListener('click', function () { companion.dismiss(); clearOffer(); });
         byId('companionToggle').addEventListener('click', function () {
-            enabled = !enabled; companion.setEnabled(enabled);
+            enabled = !enabled; companion.setEnabled(simulated || enabled);
             if (!enabled) { if (!guideTracking) { generation++; stopWatch(); } clearOffer(); }
             update(); if (enabled && !simulated) locate();
         });
@@ -267,7 +280,8 @@
         root.addEventListener('campus-app-visibility',onVisibility);
         loadWeather(generation); pulse();
         return {update:update,setContext:setContext,quiet:quiet,snapshot:snapshot,campusId:campusId,
-            applyVirtualPosition:applyVirtualPosition,advanceSimulation:advanceSimulation,exitSimulation:exitDemo,
+            applyVirtualPosition:applyVirtualPosition,advanceSimulation:advanceSimulation,
+            simulateDeparture:simulateDeparture,exitSimulation:exitDemo,
             setGuideTracking:function (value) {
                 guideTracking = value === true;
                 if (!guideTracking && !enabled) { generation++; stopWatch(); }
@@ -276,6 +290,7 @@
             reset:function () {
                 if (disposed) return;
                 actionGeneration++; resetEvidence(); simulated = false; simulatedCampusId = null; manualSimulation = false;
+                companion.setEnabled(enabled);
                 weather = null; context = {}; weatherEvidence(null); update();
                 if ((enabled || guideTracking && locationRequested) && visible()) locate(); else loadWeather(generation);
             },

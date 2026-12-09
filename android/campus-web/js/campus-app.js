@@ -4,7 +4,7 @@
     var byId = function (id) { return document.getElementById(id); };
     var input = byId('campusInput'), service = CampusMobile.create(window.CampusLan);
     var catalog, scene, environment, lab, localGuide, voice, activeQuestion, activeNarration;
-    var disposed = false, arrivalEnabled = false, serviceOnline = false, checking = false;
+    var disposed = false, arrivalEnabled = false, simulating = false, serviceOnline = false, checking = false;
     var connectionProbe = null;
     var currentCard = null, queuedCard = null, manualPoint = null, failedQuestion = null;
     var greeting = '嗨，我是燕小北。今天在校园里，想做些什么？', lastReply = greeting;
@@ -25,21 +25,22 @@
     function visible() { return !disposed && !document.hidden && window.CampusAppActive !== false; }
     function requestBusy() { return !environment || !!activeQuestion || disposed; }
     function canSpeak() {
-        return visible() && !requestBusy() && !voice.busy() && !lab.isOpen()
+        return visible() && !requestBusy() && !voice.busy() && !lab.isOpen() && !byId('testPanel').open
             && !(document.activeElement === input && input.value.trim());
     }
 
     function showCard(card) {
         currentCard = card; queuedCard = null;
         byId('arrivalCard').hidden = !card;
-        if (!card) return;
-        byId('arrivalTitle').textContent = card.title;
-        byId('arrivalText').textContent = card.text;
+        byId('arrivalTitle').textContent = card ? card.title : '';
+        byId('arrivalText').textContent = card ? card.text : '';
+        var link = byId('arrivalSource');
+        link.removeAttribute('href');
+        if (!card) { byId('arrivalIdentity').textContent = ''; return; }
         byId('arrivalIdentity').textContent = (card.simulated ? '模拟到点 · ' : '') + card.role
             + (card.quiet ? ' · 安静区域' : '');
         byId('arrivalReplay').hidden = !!card.quiet;
         byId('arrivalDetail').hidden = !card.localPlaceId;
-        var link = byId('arrivalSource');
         link.hidden = typeof card.source !== 'string' || !card.source.startsWith('https://');
         if (!link.hidden) link.href = card.source;
     }
@@ -61,7 +62,7 @@
     }
 
     async function readNarration(point, manual) {
-        if (!visible() || !arrivalEnabled || !serviceOnline) return;
+        if (!visible() || simulating || !arrivalEnabled || !serviceOnline) return;
         cancelNarration();
         var controller = new AbortController();
         activeNarration = controller;
@@ -92,12 +93,14 @@
         byId('sendMessage').disabled = requestBusy();
         byId('voiceInput').disabled = requestBusy();
         byId('arrivalToggle').disabled = !environment;
+        byId('arrivalToggle').hidden = simulating;
+        byId('locatePosition').hidden = simulating;
         byId('openLocationLab').disabled = !lab;
         byId('cancelRequest').hidden = !activeQuestion;
         byId('retryRequest').hidden = !failedQuestion || !!activeQuestion;
         byId('reloadContext').disabled = checking;
         byId('reloadContext').textContent = checking ? '正在测试…' : '测试连接';
-        byId('publishedControls').hidden = !arrivalEnabled || !serviceOnline || !byId('publishedPoint').options.length;
+        byId('publishedControls').hidden = simulating || !arrivalEnabled || !serviceOnline || !byId('publishedPoint').options.length;
     }
 
     async function connect() {
@@ -109,6 +112,7 @@
         var health = await service.checkConnection(controller.signal);
         if (disposed) return false;
         serviceOnline = health.ready;
+        if (localGuide) localGuide.setEnabled(arrivalEnabled && !serviceOnline);
         label.textContent = CampusMobile.connectionHint(health);
         var previousPoint = select.value;
         select.replaceChildren();
@@ -160,6 +164,16 @@
         updateControls();
     }
 
+    function clearConversation() {
+        voice.stop(); actions.reset(); scene.clear(); failedQuestion = null;
+        lastReply = greeting; byId('greeting').textContent = greeting;
+        byId('campusReply').textContent = '';
+        byId('conversation').setAttribute('data-empty','');
+        byId('referenceLinks').replaceChildren(); byId('userMessage').hidden = true;
+        byId('userMessage').textContent = '';
+        byId('replyMode').textContent = ''; byId('requestStatus').textContent = ''; updateControls();
+    }
+
     async function submit(value) {
         var message = String(value || '').trim();
         if (requestBusy() || !message || Array.from(message).length > 500) return;
@@ -176,7 +190,7 @@
         byId('userMessage').textContent = '你说 ' + message; byId('userMessage').hidden = false;
         byId('requestStatus').textContent = '正在查找导览资料…';
         actions.begin(message); voice.stop(); voice.activity('thinking'); updateControls();
-        var point = environment.snapshot().simulated ? null : manualPoint || guide.current();
+        var point = simulating ? null : manualPoint || guide.current();
         try {
             var result = await service.ask(message,point,controller.signal);
             if (!activeQuestion || activeQuestion.controller !== controller || disposed) return;
@@ -192,10 +206,24 @@
         } finally { updateControls(); }
     }
 
-    function onEnvironment(snapshot, gps) {
+    function onEnvironment(snapshot, gps, quietArea) {
+        if (simulating !== snapshot.simulated) {
+            simulating = snapshot.simulated;
+            byId('simulationControls').hidden = !simulating;
+            if (simulating && byId('testPanel').open) byId('testPanel').close();
+            updateControls();
+        }
+        if (simulating) {
+            var position = snapshot.position, place = position && scene.place(position.placeId);
+            var label = !position ? '采样暂停，请重新选点'
+                : position.outside ? '已离开讲解范围' : place ? place.name : '地图选点';
+            if (byId('simulationStatus').textContent !== label) byId('simulationStatus').textContent = label;
+            byId('simulateDeparture').disabled = !position || !!position.outside;
+        }
         scene.updateEnvironment(snapshot);
         if (lab) lab.update(snapshot);
         if (localGuide) localGuide.update(snapshot);
+        voice.setQuiet(quietArea || !!localGuide && localGuide.quiet());
         guide.update({simulated:snapshot.simulated,position:gps});
         readQueuedCard();
     }
@@ -216,21 +244,27 @@
                 onDraft:function (value) { input.value = value.slice(0,500); saveDraft(); },onSubmit:submit});
             environment = CampusEnvironment.create({catalog:catalog,get:function () { return Promise.resolve({status:'unavailable'}); },
                 onBoundary:function () {
-                    cancelQuestion(true); cancelNarration(); manualPoint = null; guide.reset(); showCard(null); return true;
+                    cancelNarration();
+                    if (localGuide) localGuide.reset();
+                    cancelQuestion(true); manualPoint = null; guide.reset(); showCard(null);
+                    clearConversation(); return true;
                 },isBusy:function () { return requestBusy() || !!input.value.trim() || voice.busy() || !!lab && lab.isOpen(); },
-                onEnvironment:onEnvironment,onQuiet:voice.setQuiet,onAccept:submit});
-            lab = CampusLocationLab.create({catalog:catalog,environment:environment,onState:function () { environment.update(); }});
+                onEnvironment:onEnvironment,onAccept:submit});
+            lab = CampusLocationLab.create({catalog:catalog,environment:environment,
+                beforeOpen:function () { if (byId('testPanel').open) byId('testPanel').close(); },
+                onState:function () { environment.update(); }});
             environment.setContext({contextRevision:0,campusId:'pingleyuan'});
             updateControls();
             var assets = await Promise.all([localJson('/media/campus/arrival-narration.json'),localJson('/media/campus/campus-map-points.json')]);
             if (disposed) return;
             localGuide = CampusArrivalGuide.create({catalog:catalog,document:assets[0],references:assets[1],
                 show:function (card) { if (card || !currentCard || !currentCard.published) showCard(card); },
-                isVisible:visible,canPlay:canSpeak,play:voice.speak});
+                isVisible:visible,canPlay:canSpeak,play:function () { queuedCard = currentCard; }});
             localGuide.setProfile(byId('arrivalAudience').value);
-            localGuide.setEnabled(arrivalEnabled);
-            localGuide.update(environment.snapshot());
-        } catch (_) {
+            localGuide.setEnabled(arrivalEnabled && !serviceOnline);
+            environment.update();
+        } catch (error) {
+            console.error('内置校园导览初始化失败',error);
             byId('requestStatus').textContent = '内置校园资料暂不可用，请重新打开 App。';
         }
     }
@@ -251,13 +285,17 @@
         if (failedQuestion === pending) submit(pending);
     });
     byId('reloadContext').addEventListener('click',connect);
+    byId('testPanel').addEventListener('close',function () { if (environment) environment.update(); });
+    byId('changeVirtualPosition').addEventListener('click',function () { if (simulating) lab.open(); });
+    byId('simulateDeparture').addEventListener('click',function () { if (simulating) environment.simulateDeparture(); });
+    byId('leaveSimulation').addEventListener('click',function () { if (simulating) lab.exit(); });
     byId('arrivalToggle').addEventListener('click',function () {
-        if (!environment) return;
+        if (!environment || simulating) return;
         arrivalEnabled = !arrivalEnabled;
         byId('arrivalToggle').setAttribute('aria-pressed',String(arrivalEnabled));
         byId('arrivalToggle').textContent = arrivalEnabled ? '讲解已开启' : '到点讲解';
         if (!arrivalEnabled) { cancelNarration(); guide.reset(); manualPoint = null; showCard(null); }
-        if (localGuide) localGuide.setEnabled(arrivalEnabled);
+        if (localGuide) localGuide.setEnabled(arrivalEnabled && !serviceOnline);
         environment.setGuideTracking(arrivalEnabled);
         environment.update(); updateControls();
     });
@@ -285,13 +323,7 @@
         if (!requestBusy()) { voice.stop(); voice.speak(lastReply); }
     });
     byId('newConversation').addEventListener('click',function () {
-        if (requestBusy()) return;
-        voice.stop(); actions.reset(); scene.clear(); failedQuestion = null;
-        lastReply = greeting; byId('greeting').textContent = greeting;
-        byId('campusReply').textContent = '';
-        byId('conversation').setAttribute('data-empty','');
-        byId('referenceLinks').replaceChildren(); byId('userMessage').hidden = true;
-        byId('replyMode').textContent = ''; byId('requestStatus').textContent = ''; updateControls();
+        if (!requestBusy()) clearConversation();
     });
     function onVisibility() {
         if (!visible()) { guide.suspend(); cancelNarration(); }
@@ -307,7 +339,7 @@
     setTimeout(function () {
         if (disposed) return;
         byId('conversation').hidden = false; byId('campusControls').hidden = false;
-        if (voice && !voice.busy() && !activeQuestion) voice.speak(greeting);
+        if (voice && !simulating && !voice.busy() && !activeQuestion) voice.speak(greeting);
     },1400);
     CampusTestPanel.attach(byId('testCorner'),byId('testPanel'),byId('closeTestPanel'));
     updateControls(); initialize(); connect();

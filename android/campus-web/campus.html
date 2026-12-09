@@ -66,6 +66,14 @@
                 <button id="arrivalToggle" class="text-button" type="button" aria-pressed="false" disabled>到点讲解</button>
                 <details class="visitor-settings"><summary>设置</summary><div class="visitor-settings-body"><label class="voice-select-label">声线<select id="voiceSelect" aria-label="选择声线"><option value="auto">系统中文</option></select></label> <button id="companionToggle" class="text-button" type="button" aria-pressed="false">开启陪伴</button> <button id="newConversation" class="text-button" type="button">新对话</button></div></details>
             </div>
+            <section id="simulationControls" class="simulation-controls" aria-label="虚拟定位" hidden>
+                <p><strong>虚拟定位</strong><span id="simulationStatus" role="status"></span></p>
+                <div class="simulation-actions">
+                    <button id="changeVirtualPosition" class="text-button" type="button">换位置</button>
+                    <button id="simulateDeparture" class="text-button" type="button">模拟离场</button>
+                    <button id="leaveSimulation" class="text-button" type="button">退出模拟</button>
+                </div>
+            </section>
             <div id="publishedControls" class="arrival-controls" hidden>
                 <label>已发布讲解 <select id="publishedPoint"></select></label>
                 <button id="playPublishedPoint" class="text-button" type="button">听讲解</button>
@@ -105,7 +113,7 @@
         <footer class="credit">形象由表情素材重绘并绑定 <a href="/media/campus/SOURCES.md">素材来源</a></footer>
     </dialog>
     <dialog id="locationLab" class="location-lab" aria-labelledby="locationLabTitle">
-        <div class="lab-heading"><div><h2 id="locationLabTitle">地图与虚拟定位</h2><p>手动设置位置与时间，测试校园问答与陪伴。</p></div><button id="closeLocationLab" class="text-button" type="button" aria-label="关闭地图测试">关闭</button></div>
+        <div class="lab-heading"><div><h2 id="locationLabTitle">地图与虚拟定位</h2><p>选择位置和时间，在这台设备上演示到点讲解。</p></div><button id="closeLocationLab" class="text-button" type="button" aria-label="关闭地图测试">关闭</button></div>
         <div class="lab-layout">
             <div id="labMap" class="lab-map"></div>
             <form id="locationLabForm" class="lab-form">

@@ -136,7 +136,7 @@ test('bundled simulations pick the role narrative, defer speech while busy and r
         show:item => { card = item; },isVisible:() => true,canPlay:() => !busy,play:text => spoken.push(text)});
     const simulated = id => ({simulated:true,campusId:'pingleyuan',time:time.toISOString(),
         position:{placeId:id,timestamp:time.getTime(),source:'simulated'}});
-    guide.setProfile('visitor'); guide.setEnabled(true);
+    guide.setProfile('visitor');
     guide.update(simulated('pingleyuan-fourth-teaching'));
     assert.equal(card.role,'访客');
     assert.match(card.text,/入楼参观/);
@@ -144,10 +144,19 @@ test('bundled simulations pick the role narrative, defer speech while busy and r
     busy = false; guide.update(simulated('pingleyuan-fourth-teaching'));
     guide.update(simulated('pingleyuan-fourth-teaching'));
     assert.equal(spoken.length,1);
-    guide.update(simulated('pingleyuan-library'));
+    const library = references.points.find(point => point.placeId === 'pingleyuan-library');
+    const sample = simulated();
+    sample.position = {...sample.position,latitude:library.latitude,longitude:library.longitude,accuracy:20};
+    guide.update(sample);
     assert.equal(card.quiet,true);
+    assert.equal(guide.quiet(),true);
     guide.replay();
     assert.equal(spoken.length,1);
+    guide.dismiss();
+    assert.equal(guide.quiet(),true);
+    guide.update({...sample,position:{source:'simulated',outside:true,timestamp:time.getTime()}});
+    assert.equal(card,null);
+    assert.equal(guide.quiet(),false);
 });
 
 test('every static entry asset and attributed library used by campus.html ships with the Android bundle', () => {
@@ -274,4 +283,5 @@ test('test-only controls are in a closed dialog, while main guide and chat remai
     for(const id of ['testCorner','campusInput','sendMessage','arrivalToggle','publishedControls','arrivalCard','soundToggle','appearanceToggle']) {
         assert.ok(html.replace(dialog,'').includes('id="'+id+'"'),id);
     }
+    assert.match(html,/<section id="simulationControls"[^>]*\bhidden\b/);
 });

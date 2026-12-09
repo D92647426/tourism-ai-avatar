@@ -37,13 +37,13 @@
 
         function lookup(environment) {
             var p = environment && environment.position, simulation = environment && environment.simulated === true;
-            if (!p || !Number.isFinite(p.timestamp)) return null;
+            if (!p || p.outside || !Number.isFinite(p.timestamp) || simulation !== (p.source === 'simulated')) return null;
             var time = simulation ? Date.parse(environment.time) : Date.now();
             if (!Number.isFinite(time) || p.timestamp > time + 1000 || time - p.timestamp > 30000) return null;
             var matches = stops.filter(function (stop) {
                 var place = places.get(stop.placeId);
                 if (environment.campusId && place.campusId !== environment.campusId) return false;
-                if (simulation && p.source === 'simulated') {
+                if (simulation) {
                     if (!coordinates(p)) return p.placeId === stop.placeId;
                     if (p.placeId && p.placeId !== stop.placeId) return false;
                     var point = references.points.find(function (entry) { return entry.placeId === stop.placeId; });
@@ -57,7 +57,8 @@
                     && contains(zone,p,zone.radiusMeters);
             });
             if (matches.length !== 1) return null;
-            return {stop:matches[0],simulated:simulation};
+            var match = places.get(matches[0].placeId);
+            return {stop:matches[0],simulated:simulation,quiet:match.category === 'library' || match.category === 'library-area'};
         }
 
         function card() {
@@ -65,14 +66,14 @@
             var stop = current.stop, place = places.get(stop.placeId);
             return {title:place.name,text:stop.scripts[profile],source:place.sourceUrl,localPlaceId:place.id,
                 role:roles[profile],simulated:current.simulated,
-                quiet:place.category === 'library' || place.category === 'library-area'};
+                quiet:current.quiet};
         }
 
         function silence() { current = null; pending = false; dismissed = false; options.show(null); }
 
         function update(next) {
             snapshot = next;
-            if (!enabled || !options.isVisible()) { if (current) silence(); return; }
+            if ((!enabled && !(next && next.simulated)) || !options.isVisible()) { if (current) silence(); return; }
             var arrival = lookup(next);
             if (!arrival) { if (current) silence(); return; }
             if (!current || current.stop.placeId !== arrival.stop.placeId || current.simulated !== arrival.simulated) {
@@ -90,6 +91,7 @@
         return {
             update:update,
             setEnabled:function (value) { enabled = value === true; update(snapshot); },
+            quiet:function () { return !!current && current.quiet; },
             setProfile:function (role) {
                 if (!Object.prototype.hasOwnProperty.call(roles,role) || profile === role) return;
                 profile = role; pending = false; options.show(card());

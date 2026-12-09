@@ -82,12 +82,13 @@
             if (position && !coordinates(position)) reference = points.find(function (point) { return point.placeId === position.placeId; });
             var current = coordinates(position) ? position : reference;
             var target = points.find(function (point) { return point.placeId === options.targetPlaceId; });
-            var key = JSON.stringify([current,position && position.source,latest.simulated,latest.campusId,preview,target]);
+            var key = JSON.stringify([current,position && position.source,position && position.outside,latest.simulated,latest.campusId,preview,target]);
             if (key === overlayKey) return;
             overlayKey = key; overlays.clearLayers();
             var differentCampus = latest.campusId && latest.campusId !== campus.id;
             if (differentCampus) current = null;
             positionText.textContent = !position ? '当前位置未确认' : differentCampus ? '当前位置属于其他校区'
+                : position.outside ? '虚拟位置已离开讲解范围'
                 : latest.simulated ? '虚拟定位测试中' : reference ? '当前确认地点的地图参考位置' : '设备位置';
             if (current) {
                 positionText.textContent += ' · ' + current.latitude.toFixed(6) + ', ' + current.longitude.toFixed(6);
