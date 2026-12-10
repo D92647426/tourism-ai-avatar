@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>北工大 · 校园导览</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><strong>北工大 · 校园导览</strong><span id="mode">正在连接</span></header>
+  <main>
+    <section class="stage-card">
+      <div class="stage-top"><span class="tag" id="avatar-state">待机</span><span>平乐园校区</span></div>
+      <div id="avatar-stage" data-state="idle" aria-label="数字人展示区">
+        <div id="stand-in" aria-hidden="true">✦</div>
+      </div>
+      <div class="stage-foot">
+        <div><p class="eyebrow">CAMPUS GUIDE</p><h1>一起逛北工大</h1><p id="model-status" class="muted" role="status">数字人形象可在本机导入</p></div>
+        <label class="file ghost">导入 GLB<input type="file" id="model-file" accept=".glb,model/gltf-binary"></label>
+      </div>
+    </section>
+    <section class="workspace">
+      <div class="place">
+        <label for="points" class="eyebrow">当前地点</label>
+        <select id="points"><option value="">暂不指定地点</option></select>
+        <p id="narration" class="muted">选一个地点先听主题，也可以直接提问。</p>
+      </div>
+      <h2>问问校园导游</h2>
+      <p class="muted" id="mode-note">可打字，也可先转写录音，核对后再发送。</p>
+      <form id="ask">
+        <label class="visually-hidden" for="question">你的问题</label>
+        <textarea id="question" placeholder="例如：这里在北京奥运会举办过什么比赛？" maxlength="500" rows="3"></textarea>
+        <div class="controls">
+          <button type="button" class="ghost" id="record">开始录音</button>
+          <label class="file ghost">上传录音<input type="file" id="upload" accept=".wav,.webm,.m4a,audio/wav,audio/webm,audio/mp4"></label>
+          <button class="primary" id="send">提问</button>
+          <button class="ghost" type="button" id="cancel" hidden>取消等待</button>
+        </div>
+        <p class="hint" id="feedback" role="status"></p>
+      </form>
+      <article id="result" hidden>
+        <p id="result-meta" class="eyebrow"></p>
+        <p id="result-question"></p>
+        <p id="reply"></p>
+        <div id="sources"></div>
+        <div class="controls"><button type="button" class="ghost" id="speak">播放回答</button><audio id="player" controls hidden></audio></div>
+        <p class="hint" id="audio-status" role="status"></p>
+      </article>
+    </section>
+  </main>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>
