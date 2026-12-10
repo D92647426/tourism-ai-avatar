@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "route_id": "bjut-pingleyuan-highlights",
+  "title": "北工大本部 · 平乐园校园导览",
+  "sources": {
+    "map": {"title": "研究生招生网 · 北京工业大学平乐园校区总平面图", "url": "https://yanzhao.bjut.edu.cn/info/1021/1178.htm"},
+    "views": {"title": "本科招生网 · 校园地图与校园实景", "url": "https://admissions.bjut.edu.cn/xysh/bgdyx/xydt.htm"},
+    "school": {"title": "北京工业大学 · 领导致辞", "url": "https://www.bjut.edu.cn/xxgk/ldzc1.htm"},
+    "library": {"title": "北京工业大学图书馆 · 馆长致辞", "url": "https://lib.bjut.edu.cn/tsggk/gzzc.htm"},
+    "book-wall": {"title": "北京工业大学图书馆 · 本馆风貌", "url": "https://lib.bjut.edu.cn/tsggk/bgjs/bgfm/1.htm"},
+    "olympics": {"title": "北京工业大学博物馆 · 双奥馆实践活动", "url": "https://www.bjut.edu.cn/bwg/info/1029/1151.htm"},
+    "museum": {"title": "北京工业大学博物馆 · 双奥馆", "url": "https://www.bjut.edu.cn/bwg/sag.htm"}
+  },
+  "stops": [
+    {
+      "id": "bjut-west-gate",
+      "name": "西门",
+      "theme": "认识北工大",
+      "observe_at": "西门附近可公共停留处，不在出入口通道停留",
+      "map_label": "西门",
+      "source_ids": ["map", "school"],
+      "text": "欢迎来到北京工业大学本部。学校建于一九六零年，校训是“不息为体，日新为道”。今天不用把校园走个遍，我们只看四站：先从西门认识学校，再去看图书馆、月亮湖和奥林匹克体育馆。从日常学习到奥运记忆，一路看看同一座校园的不同面貌。"
+    },
+    {
+      "id": "bjut-yifu-library",
+      "name": "逸夫图书馆",
+      "theme": "从借书到共享学习",
+      "observe_at": "逸夫图书馆外部开阔处",
+      "map_label": "逸夫图书馆",
+      "source_ids": ["map", "library", "book-wall"],
+      "text": "这里是逸夫图书馆。新馆在二零一九年九月启用。它不只是借书的地方，也是同学们阅读、找资料和一起学习的空间。如果有机会进馆，可以留意馆方称为“通天书墙”的一处景观。站在馆外，也不妨想想：如果给你留一个下午，你会带哪本书来这里？"
+    },
+    {
+      "id": "bjut-moon-lake",
+      "name": "月亮湖",
+      "theme": "从看建筑转到看倒影",
+      "observe_at": "月亮湖外围可通行的公共步道",
+      "map_label": "月亮湖",
+      "source_ids": ["map", "views"],
+      "text": "这一站是月亮湖。刚才我们看的都是建筑，这里不妨换个看法：先看看对岸，再看看水里的倒影。有风的时候，倒影会跟着水波散开；水面平静时，同一幅景色又像上下各有一份。下次换一个季节走过来，看看你先注意到的是树、光，还是水面。"
+    },
+    {
+      "id": "bjut-olympic-gym",
+      "name": "奥林匹克体育馆",
+      "theme": "从奥运赛场到双奥展陈",
+      "observe_at": "体育馆外部广场可公共停留处",
+      "map_label": "奥运场馆",
+      "source_ids": ["map", "olympics", "museum"],
+      "text": "眼前这座是北京工业大学奥林匹克体育馆。二零零八年北京奥运会的羽毛球和艺术体操比赛都曾在这里举行。现在，体育馆二层还有双奥馆，讲的是北工大在夏奥和冬奥中的参与故事。站在这里，从同一个地方，你能看到一座建筑怎样把一场赛事的记忆留在校园里。"
+    }
+  ]
+}
